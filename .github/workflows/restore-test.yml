@@ -1,0 +1,79 @@
+# Restore test: restores the latest successful backup into a separate, empty
+# Neon database and counts the records, to prove the backups can be restored.
+# Run by hand: Actions → "Restore test" → Run workflow. See README → "Backups".
+#
+# Needs repository secret RESTORE_TEST_URL = direct connection string of an EMPTY
+# database on a separate Neon branch (never the production database).
+name: Restore test
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_run_id:
+        description: "Backup run ID to restore (leave empty for the latest successful backup)"
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  restore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check the secrets
+        env:
+          RESTORE_TEST_URL: ${{ secrets.RESTORE_TEST_URL }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: |
+          if [ -z "$RESTORE_TEST_URL" ]; then echo "::error::Repository secret RESTORE_TEST_URL is not set."; exit 1; fi
+          if [ "$RESTORE_TEST_URL" = "$DIRECT_URL" ]; then echo "::error::RESTORE_TEST_URL must not be the production database."; exit 1; fi
+
+      - name: Find the backup run
+        id: run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_RUN: ${{ inputs.backup_run_id }}
+        run: |
+          RUN="$INPUT_RUN"
+          if [ -z "$RUN" ]; then
+            RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow backup.yml --status success --limit 1 --json databaseId -q '.[0].databaseId')
+          fi
+          if [ -z "$RUN" ]; then echo "::error::No successful backup run found. Run the backup first."; exit 1; fi
+          echo "Restoring backup run $RUN"
+          echo "id=$RUN" >> "$GITHUB_OUTPUT"
+
+      - name: Download the dump
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ steps.run.outputs.id }}
+          github-token: ${{ github.token }}
+          path: backup
+
+      - name: Install PostgreSQL 17 client tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Restore into the test database
+        env:
+          RESTORE_TEST_URL: ${{ secrets.RESTORE_TEST_URL }}
+        run: |
+          set -euo pipefail
+          FILE=$(find backup -name '*.dump' | head -1)
+          echo "Restoring $FILE"
+          /usr/lib/postgresql/17/bin/pg_restore --clean --if-exists --no-owner --no-acl --exit-on-error --dbname="$RESTORE_TEST_URL" "$FILE"
+
+      - name: Count restored records
+        env:
+          RESTORE_TEST_URL: ${{ secrets.RESTORE_TEST_URL }}
+        run: |
+          set -euo pipefail
+          Q='SELECT (SELECT count(*) FROM "User") AS users, (SELECT count(*) FROM "Equipment") AS equipment, (SELECT count(*) FROM "Job") AS jobs, (SELECT count(*) FROM "CalibrationRecord") AS calibration_records, (SELECT count(*) FROM "AuditLog") AS audit_entries;'
+          /usr/lib/postgresql/17/bin/psql "$RESTORE_TEST_URL" -c "$Q" | tee counts.txt
+          EQ=$(/usr/lib/postgresql/17/bin/psql "$RESTORE_TEST_URL" -tAc 'SELECT count(*) FROM "Equipment"')
+          if [ "$EQ" -lt 1 ]; then echo "::error::Restore produced no equipment rows."; exit 1; fi
+          { echo "### Restore test OK"; echo '```'; cat counts.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

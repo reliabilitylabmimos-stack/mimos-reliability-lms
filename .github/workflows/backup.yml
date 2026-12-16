@@ -1,0 +1,75 @@
+# Weekly database backup: pg_dump of the Neon database, kept as a private
+# workflow artifact for 90 days. Runs every Monday 02:00 MYT (Sunday 18:00 UTC)
+# and on demand (Actions → "Weekly database backup" → Run workflow).
+#
+# Needs one repository secret: DIRECT_URL = the Neon *direct* (non-pooled)
+# connection string of the production database. See README → "Backups".
+# Uploaded files (photos, drawings, certificates) live in Vercel Blob and are not
+# part of this dump.
+name: Weekly database backup
+
+on:
+  schedule:
+    - cron: "0 18 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check the secret is set
+        env:
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: |
+          if [ -z "$DIRECT_URL" ]; then
+            echo "::error::Repository secret DIRECT_URL is not set (README → Backups)."
+            exit 1
+          fi
+
+      - name: Install PostgreSQL 17 client tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Dump the database
+        env:
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: |
+          set -euo pipefail
+          STAMP=$(TZ=Asia/Kuala_Lumpur date +%Y-%m-%d_%H%M)
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+          /usr/lib/postgresql/17/bin/pg_dump --format=custom --no-owner --no-acl --file="lms-$STAMP.dump" "$DIRECT_URL"
+
+      - name: Check the dump is readable and complete
+        run: |
+          set -euo pipefail
+          FILE="lms-$STAMP.dump"
+          /usr/lib/postgresql/17/bin/pg_restore --list "$FILE" > contents.txt
+          TABLES=$(grep -c " TABLE DATA " contents.txt || true)
+          SIZE=$(stat -c %s "$FILE")
+          echo "Dump $FILE: $SIZE bytes, $TABLES tables with data."
+          if [ "$TABLES" -lt 20 ]; then
+            echo "::error::Only $TABLES tables found in the dump - expected the full LMS schema."
+            exit 1
+          fi
+          echo "### Backup $STAMP (MYT): $SIZE bytes, $TABLES tables" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the dump (private artifact, 90 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: lms-db-${{ env.STAMP }}
+          path: lms-${{ env.STAMP }}.dump
+          retention-days: 90
+          if-no-files-found: error
+          compression-level: 0

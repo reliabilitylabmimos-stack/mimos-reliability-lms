@@ -1,0 +1,38 @@
+# dependencies
+/node_modules
+
+# next.js
+/.next/
+/out/
+next-env.d.ts
+*.tsbuildinfo
+
+# build / generated
+/build
+/src/generated/
+
+# testing
+/coverage
+/test-results/
+/playwright-report/
+/playwright/.cache/
+
+# environment and secrets: NEVER commit
+.env
+.env*
+!.env.example
+
+# source data and customer data: NEVER commit
+/data
+data/
+
+# local file storage used when BLOB_READ_WRITE_TOKEN is not set (development only)
+/.local-blob/
+
+# vercel
+.vercel
+
+# misc
+.DS_Store
+*.pem
+npm-debug.log*

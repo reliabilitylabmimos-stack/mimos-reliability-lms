@@ -1,0 +1,622 @@
+// MIMOS Reliability Lab – LMS
+// All timestamps are stored in UTC. Calendar dates (calibration dates, holidays)
+// are stored as @db.Date and interpreted as Asia/Kuala_Lumpur calendar days.
+// No hard deletes: business records carry deletedAt + deleteReason.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum Role {
+  TECHNICIAN
+  ENGINEER
+  LAB_MANAGER
+  ADMIN
+}
+
+enum JobStatus {
+  DRAFT
+  REGISTERED
+  SAMPLE_RECEIVED
+  IN_TEST
+  TEST_COMPLETED
+  VERIFIED
+  CLOSED
+  ON_HOLD
+  CANCELLED
+}
+
+enum TestCategory {
+  CLIMATIC
+  ESD
+  XENON
+  SALT_SPRAY
+  VIBRATION
+  OTHER
+}
+
+enum EquipmentType {
+  EQUIPMENT
+  TOOL
+}
+
+enum EquipmentStatus {
+  ACTIVE
+  UNDER_MAINTENANCE
+  NOT_IN_USE
+  CALIBRATION_IN_PROGRESS
+  ENGINEERING_USE_ONLY
+  NO_CALIBRATION_REQUIRED
+}
+
+enum IsoScope {
+  ISO_SCOPE
+  NOT_ISO_SCOPE
+  NOT_STATED
+}
+
+enum AvailabilityMode {
+  CONTINUOUS_24H // chambers that run continuously: 24 h × every day
+  WORKING_DAYS_8H // bench tools: 8 h × working days (Mon–Fri minus public holidays)
+}
+
+enum AttachmentKind {
+  INSPECTION_PHOTO
+  ESD_CD_DRAWING
+  ESD_AD_DRAWING
+  CALIBRATION_CERTIFICATE
+}
+
+enum DischargeType {
+  CD
+  AD
+}
+
+enum Polarity {
+  POSITIVE
+  NEGATIVE
+  BOTH
+}
+
+enum CriteriaClass {
+  A
+  B
+  C
+  D
+}
+
+enum CalibrationSource {
+  IMPORT
+  MANUAL
+}
+
+enum CalibrationTriggerType {
+  DAYS_30
+  DAYS_14
+  DAYS_7
+  DUE_DATE
+  OVERDUE_WEEKLY
+}
+
+enum EmailStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+enum ImportBatchStatus {
+  PREVIEW
+  COMMITTED
+  DISCARDED
+}
+
+enum ImportIssueSeverity {
+  ERROR
+  WARNING
+  INFO
+}
+
+enum ImportIssueResolution {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+// ───────────────────────────── Users ─────────────────────────────
+
+model User {
+  id                 String    @id @default(cuid())
+  username           String    @unique
+  name               String
+  email              String?
+  role               Role      @default(TECHNICIAN)
+  passwordHash       String
+  mustChangePassword Boolean   @default(true)
+  failedLoginCount   Int       @default(0)
+  lockedAt           DateTime?
+  lastLoginAt        DateTime?
+  emailNotifications Boolean   @default(true) // personal preference (Lab Manager still gets Overdue)
+  isActive           Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  deletedAt          DateTime?
+  deleteReason       String?
+
+  jobsCreated          Job[]                @relation("JobCreatedBy")
+  inspectionRows       InspectionRow[]      @relation("InspectionPerformedBy")
+  inspectionVerified   Job[]                @relation("InspectionVerifiedBy")
+  jobsVerified         Job[]                @relation("JobVerifiedBy")
+  testAssigned         TestInfo[]           @relation("AssignedTechnician")
+  setupPerformed       TestInfo[]           @relation("SetupPerformedBy")
+  setupVerified        TestInfo[]           @relation("SetupVerifiedBy")
+  attachments          Attachment[]
+  equipmentOwned       Equipment[]          @relation("EquipmentOwner")
+  calibrationRecords   CalibrationRecord[]
+  notifications        Notification[]
+  auditLogs            AuditLog[]
+  recipientOf          EquipmentRecipient[]
+  importBatches        ImportBatch[]
+  importIssuesResolved ImportIssue[]
+  outboxEmails         EmailOutbox[]
+}
+
+// ───────────────────────────── Jobs (REL-F4-04) ─────────────────────────────
+
+model Job {
+  id        String    @id @default(cuid())
+  // Step 1 — Job header (REL-F4-04 field names)
+  jobNo              String?   @unique // manual entry (or configurable pattern); unique when present
+  poNo               String?
+  clientId           String?
+  submissionDate     DateTime? @db.Date
+  productDescription String?
+  quantity           Int?
+  dimensionMm        String?
+  weightKg           Decimal?  @db.Decimal(12, 3)
+
+  status    JobStatus @default(DRAFT)
+  isDemo    Boolean   @default(false)
+
+  // Step 2 — Monitoring and Observation, Verified By, Date (Appendix A)
+  monitoringObservation  String?
+  inspectionVerifiedById String?
+  inspectionVerifiedBy   User?     @relation("InspectionVerifiedBy", fields: [inspectionVerifiedById], references: [id])
+  inspectionVerifiedDate DateTime? @db.Date
+
+  // Workflow
+  verifiedById String?
+  verifiedBy   User?     @relation("JobVerifiedBy", fields: [verifiedById], references: [id])
+  verifiedAt   DateTime?
+  lockedAt     DateTime? // set on Verified; cleared only by Lab Manager unlock (reason in AuditLog)
+  closedAt     DateTime?
+  statusBeforeHold JobStatus?
+
+  createdById String
+  createdBy   User     @relation("JobCreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  version     Int      @default(1) // optimistic concurrency for autosave
+  deletedAt    DateTime?
+  deleteReason String?
+
+  testInfo       TestInfo?
+  inspectionRows InspectionRow[]
+  checklistItems ChecklistItem[]
+  equipment      JobEquipment[]
+  esdPlan        EsdPlan?
+  attachments    Attachment[]
+
+  @@index([status])
+  @@index([isDemo])
+}
+
+model InspectionRow {
+  id                 String    @id @default(cuid())
+  jobId              String
+  job                Job       @relation(fields: [jobId], references: [id])
+  sortOrder          Int
+  testHour           String?
+  date               DateTime? @db.Date
+  no                 String?
+  clientUnitId       String?
+  testUnitId         String?
+  labTempC           Decimal?  @db.Decimal(6, 2)
+  labHumidityRh      Decimal?  @db.Decimal(6, 2)
+  pictureTaken       Boolean?
+  inspectionVisual     String?
+  inspectionFunctional String?
+  performedById      String?
+  performedBy        User?     @relation("InspectionPerformedBy", fields: [performedById], references: [id])
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  deletedAt          DateTime?
+  deleteReason       String?
+
+  photos Attachment[]
+
+  @@index([jobId])
+}
+
+model TestInfo {
+  id                 String        @id @default(cuid())
+  jobId              String        @unique
+  job                Job           @relation(fields: [jobId], references: [id])
+  // Step 3 — Test Information (REL-F4-04)
+  testName           String?
+  testMethod         String?
+  testParameter      String?
+  specialInstruction String?
+  testStart          DateTime? // actual START date + time (UTC)
+  testEnd            DateTime? // actual END date + time (UTC)
+  // LMS addition – not on REL-F4-04 Rev D
+  plannedStart          DateTime?
+  plannedEnd            DateTime?
+  assignedTechnicianId  String?
+  assignedTechnician    User?         @relation("AssignedTechnician", fields: [assignedTechnicianId], references: [id])
+  testCategory          TestCategory?
+  // Step 4 — Test Setup Checklist, General
+  programFileName    String?
+  setupPerformedById String?
+  setupPerformedBy   User?     @relation("SetupPerformedBy", fields: [setupPerformedById], references: [id])
+  setupVerifiedById  String?
+  setupVerifiedBy    User?     @relation("SetupVerifiedBy", fields: [setupVerifiedById], references: [id])
+  setupDate          DateTime? @db.Date
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([plannedStart])
+  @@index([testStart])
+}
+
+// Equipment ID (multi-select) on the Test Setup Checklist
+model JobEquipment {
+  id                    String    @id @default(cuid())
+  jobId                 String
+  job                   Job       @relation(fields: [jobId], references: [id])
+  equipmentId           String
+  equipment             Equipment @relation(fields: [equipmentId], references: [id])
+  calibrationDateAtUse  DateTime? @db.Date // snapshot when selected (read-only on form)
+  dueDateAtUse          DateTime? @db.Date
+  dueBeforePlannedEndReason String? // WARN rule: reason given when due date < Planned End
+  notForAccredited      Boolean   @default(false) // "For engineering purpose only" items
+  createdAt             DateTime  @default(now())
+  deletedAt             DateTime?
+  deleteReason          String?
+
+  @@unique([jobId, equipmentId])
+  @@index([equipmentId])
+}
+
+model ChecklistItem {
+  id        String       @id @default(cuid())
+  jobId     String
+  job       Job          @relation(fields: [jobId], references: [id])
+  category  TestCategory
+  itemKey   String // stable key, e.g. "climatic.incoming_utilities"
+  label     String // exact REL-F4-04 text
+  value     Boolean? // Y = true, N = false, null = not answered
+  updatedAt DateTime     @updatedAt
+
+  @@unique([jobId, itemKey])
+}
+
+// ───────────────────────────── Appendix B (ESD) ─────────────────────────────
+
+model EsdPlan {
+  id                 String   @id @default(cuid())
+  jobId              String   @unique
+  job                Job      @relation(fields: [jobId], references: [id])
+  testMethod         String?  @default("IEC 61000-4-2")
+  impedanceModule    String?  @default("330 Ohm / 150 pF")
+  operationMode      String? // "Operating" | "Non-operating"
+  testSetup          String? // "Table Top" | "Floor Standing"
+  cdLevel            String? // "1" | "2" | "3" | "4" | "X"
+  cdSpecialKv        Decimal? @db.Decimal(8, 2)
+  adLevel            String?
+  adSpecialKv        Decimal? @db.Decimal(8, 2)
+  cdTestPointCount   Int?
+  adTestPointCount   Int?
+  cdDischargeCount   Int?
+  adDischargeCount   Int?
+  observation        String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  criteria EsdCriteriaResult[]
+}
+
+model EsdCriteriaResult {
+  id          String        @id @default(cuid())
+  esdPlanId   String
+  esdPlan     EsdPlan       @relation(fields: [esdPlanId], references: [id])
+  class       CriteriaClass
+  requirement Boolean? // "circle the requirement"
+  cdResult    String?
+  adResult    String?
+
+  @@unique([esdPlanId, class])
+}
+
+model TestPoint {
+  id           String         @id @default(cuid())
+  attachmentId String
+  attachment   Attachment     @relation(fields: [attachmentId], references: [id])
+  type         DischargeType
+  number       Int // CD1, CD2 … / AD1, AD2 …
+  x            Float // 0..1 relative to image width
+  y            Float // 0..1 relative to image height
+  location     String?
+  voltageKv    Decimal?       @db.Decimal(8, 2)
+  polarity     Polarity?
+  resultClass  CriteriaClass?
+  remarks      String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  deletedAt    DateTime?
+  deleteReason String?
+
+  @@index([attachmentId])
+}
+
+// ───────────────────────────── Files (Vercel Blob, private) ─────────────────────────────
+
+model Attachment {
+  id                  String         @id @default(cuid())
+  kind                AttachmentKind
+  blobPathname        String         @unique
+  originalFilename    String
+  contentType         String
+  sizeBytes           Int
+  // first-page render for PDF drawings (pins are placed on this image)
+  previewBlobPathname String?
+  jobId               String?
+  job                 Job?               @relation(fields: [jobId], references: [id])
+  inspectionRowId     String?
+  inspectionRow       InspectionRow?     @relation(fields: [inspectionRowId], references: [id])
+  equipmentId         String?
+  equipment           Equipment?         @relation(fields: [equipmentId], references: [id])
+  calibrationRecord   CalibrationRecord?
+  uploadedById        String
+  uploadedBy          User               @relation(fields: [uploadedById], references: [id])
+  createdAt           DateTime           @default(now())
+  deletedAt           DateTime?
+  deleteReason        String?
+
+  testPoints TestPoint[]
+
+  @@index([jobId])
+}
+
+// ───────────────────────────── Equipment & calibration (REL-L4-08) ─────────────────────────────
+
+model Equipment {
+  id               String          @id @default(cuid())
+  // Re-import key: Eqt ID when present, otherwise a stable key derived from
+  // sheet + model no. (+ parent Eqt ID for sub-components).
+  importKey        String          @unique
+  eqtId            String?         @unique
+  type             EquipmentType
+  parentId         String?
+  parent           Equipment?      @relation("SubComponents", fields: [parentId], references: [id])
+  subComponents    Equipment[]     @relation("SubComponents")
+  sourceSheet      String?
+  sourceRow        Int?
+  sourceNo         String?
+  manufacturer     String?
+  name             String? // "Equipment" / "Tools" column
+  modelNo          String?
+  description      String?
+  calibrationDate  DateTime?       @db.Date
+  dueDate          DateTime?       @db.Date
+  intervalYears    Decimal?        @db.Decimal(4, 1)
+  remarks          String? // raw text from master list
+  calibratedVia    String? // reference instrument named in remarks, after Admin confirms
+  isoScope         IsoScope        @default(NOT_STATED)
+  status           EquipmentStatus @default(ACTIVE)
+  ownerId          String?
+  owner            User?           @relation("EquipmentOwner", fields: [ownerId], references: [id])
+  availabilityMode AvailabilityMode @default(WORKING_DAYS_8H)
+  hoursPerDay      Decimal?        @db.Decimal(4, 1) // override for available hours/day
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  deletedAt        DateTime?
+  deleteReason     String?
+
+  jobs               JobEquipment[]
+  calibrationRecords CalibrationRecord[]
+  statusHistory      EquipmentStatusHistory[]
+  recipients         EquipmentRecipient[]
+  triggers           CalibrationTrigger[]
+  attachments        Attachment[]
+
+  @@index([dueDate])
+}
+
+model EquipmentStatusHistory {
+  id          String          @id @default(cuid())
+  equipmentId String
+  equipment   Equipment       @relation(fields: [equipmentId], references: [id])
+  status      EquipmentStatus
+  fromDate    DateTime        @db.Date
+  toDate      DateTime?       @db.Date // null = current
+  createdAt   DateTime        @default(now())
+
+  @@index([equipmentId, fromDate])
+}
+
+model CalibrationRecord {
+  id                   String            @id @default(cuid())
+  equipmentId          String
+  equipment            Equipment         @relation(fields: [equipmentId], references: [id])
+  calibrationDate      DateTime?         @db.Date
+  dueDate              DateTime?         @db.Date
+  intervalYears        Decimal?          @db.Decimal(4, 1)
+  dueDateOverrideReason String? // required when due date differs from date + interval
+  certificateId        String?           @unique
+  certificate          Attachment?       @relation(fields: [certificateId], references: [id])
+  source               CalibrationSource
+  importBatchId        String?
+  createdById          String
+  createdBy            User              @relation(fields: [createdById], references: [id])
+  createdAt            DateTime          @default(now())
+  deletedAt            DateTime?
+  deleteReason         String?
+
+  @@index([equipmentId, createdAt])
+}
+
+// Distribution list per equipment (default recipients are computed, these are additions)
+model EquipmentRecipient {
+  id          String     @id @default(cuid())
+  equipmentId String?    // null = applies to all equipment
+  equipment   Equipment? @relation(fields: [equipmentId], references: [id])
+  userId      String?
+  user        User?      @relation(fields: [userId], references: [id])
+  email       String? // any MIMOS email added by Admin
+  createdAt   DateTime   @default(now())
+  deletedAt   DateTime?
+
+  @@index([equipmentId])
+}
+
+// ───────────────────────────── Master-list import ─────────────────────────────
+
+model ImportBatch {
+  id           String            @id @default(cuid())
+  filename     String
+  status       ImportBatchStatus @default(PREVIEW)
+  parsedRows   Json // normalised rows from the workbook (preview → commit)
+  summary      Json?
+  uploadedById String
+  uploadedBy   User              @relation(fields: [uploadedById], references: [id])
+  createdAt    DateTime          @default(now())
+  committedAt  DateTime?
+
+  issues ImportIssue[]
+}
+
+model ImportIssue {
+  id             String                @id @default(cuid())
+  batchId        String
+  batch          ImportBatch           @relation(fields: [batchId], references: [id])
+  code           String
+  severity       ImportIssueSeverity
+  sheet          String
+  row            Int
+  itemKey        String
+  eqtId          String?
+  message        String
+  detail         Json?
+  resolution     ImportIssueResolution @default(OPEN)
+  resolutionNote String?
+  resolutionValue String? // e.g. confirmed "calibrated via" instrument
+  resolvedById   String?
+  resolvedBy     User?                 @relation(fields: [resolvedById], references: [id])
+  resolvedAt     DateTime?
+
+  @@index([batchId])
+}
+
+// ───────────────────────────── Notifications & email ─────────────────────────────
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  type      String
+  title     String
+  body      String
+  link      String?
+  dedupeKey String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, readAt])
+}
+
+// Idempotency: one row per equipment × due date × trigger (× overdue week)
+model CalibrationTrigger {
+  id           String                 @id @default(cuid())
+  equipmentId  String
+  equipment    Equipment              @relation(fields: [equipmentId], references: [id])
+  dueDate      DateTime               @db.Date
+  triggerType  CalibrationTriggerType
+  overdueWeek  Int                    @default(0)
+  triggerDate  DateTime               @db.Date // MYT calendar day it fired
+  createdAt    DateTime               @default(now())
+
+  @@unique([equipmentId, dueDate, triggerType, overdueWeek])
+}
+
+model EmailOutbox {
+  id              String      @id @default(cuid())
+  digestKey       String      @unique // e.g. "calibration:2026-12-11:user@x" – never send twice
+  toAddress       String
+  recipientUserId String?
+  recipientUser   User?       @relation(fields: [recipientUserId], references: [id])
+  subject         String
+  textBody        String
+  htmlBody        String
+  items           Json // equipment ids + triggers included
+  status          EmailStatus @default(PENDING)
+  attempts        Int         @default(0)
+  lastError       String?
+  createdAt       DateTime    @default(now())
+  sentAt          DateTime?
+
+  logs EmailLog[]
+
+  @@index([status, createdAt])
+}
+
+model EmailLog {
+  id           String      @id @default(cuid())
+  outboxId     String
+  outbox       EmailOutbox @relation(fields: [outboxId], references: [id])
+  toAddress    String
+  success      Boolean
+  smtpResponse String?
+  items        Json
+  createdAt    DateTime    @default(now())
+
+  @@index([outboxId])
+}
+
+// ───────────────────────────── Audit & settings ─────────────────────────────
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  entityType String // "Job" | "Equipment" | "CalibrationRecord" | "User" | ...
+  entityId   String
+  action     String // CREATE | UPDATE | STATUS | VERIFY | UNLOCK | SOFT_DELETE | IMPORT | ...
+  changes    Json? // [{ field, old, new }]
+  reason     String?
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model PublicHoliday {
+  id        String   @id @default(cuid())
+  date      DateTime @unique @db.Date
+  name      String
+  createdAt DateTime @default(now())
+  deletedAt DateTime?
+}
