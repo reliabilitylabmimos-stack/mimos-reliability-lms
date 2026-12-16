@@ -4,19 +4,31 @@ import type { JobStatus } from "@/generated/prisma/enums";
 import { formatDateTime } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { TEST_CATEGORY_LABEL } from "@/lib/jis/form-text";
-import { STATUS_LABEL, STATUS_TONE } from "@/lib/jis/workflow";
+import { canRemoveJob, STATUS_LABEL, STATUS_TONE } from "@/lib/jis/workflow";
 import { requireUser } from "@/lib/session";
 import { createJobAction } from "./actions";
+import { RemoveJobButton } from "./remove-job-button";
 
-export default async function JobsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  await requireUser();
+export default async function JobsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
+  const me = await requireUser();
   const { status } = await searchParams;
-  const statusFilter = status && status in STATUS_LABEL ? (status as JobStatus) : undefined;
+  const statusFilter =
+    status && status in STATUS_LABEL ? (status as JobStatus) : undefined;
   const jobs = await db.job.findMany({
-    where: { deletedAt: null, ...(statusFilter ? { status: statusFilter } : {}) },
+    where: {
+      deletedAt: null,
+      ...(statusFilter ? { status: statusFilter } : {}),
+    },
     orderBy: { updatedAt: "desc" },
     take: 200,
-    include: { testInfo: { include: { assignedTechnician: { select: { name: true } } } }, createdBy: { select: { name: true } } },
+    include: {
+      testInfo: { include: { assignedTechnician: { select: { name: true } } } },
+      createdBy: { select: { name: true } },
+    },
   });
 
   return (
@@ -29,17 +41,26 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       </div>
       <form className="mb-4 flex flex-wrap items-center gap-2 text-sm">
         <span>Status:</span>
-        <Link href="/jobs" className={!statusFilter ? "font-semibold" : "text-primary"}>
+        <Link
+          href="/jobs"
+          className={!statusFilter ? "font-semibold" : "text-primary"}
+        >
           All
         </Link>
         {(Object.keys(STATUS_LABEL) as JobStatus[]).map((s) => (
-          <Link key={s} href={`/jobs?status=${s}`} className={statusFilter === s ? "font-semibold" : "text-primary"}>
+          <Link
+            key={s}
+            href={`/jobs?status=${s}`}
+            className={statusFilter === s ? "font-semibold" : "text-primary"}
+          >
             {STATUS_LABEL[s]}
           </Link>
         ))}
       </form>
       {jobs.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No JIS records yet. Press “New JIS” to key in the first one.</p>
+        <p className="text-sm text-muted-foreground">
+          No JIS records yet. Press “New JIS” to key in the first one.
+        </p>
       ) : (
         <Table>
           <thead>
@@ -52,6 +73,9 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
               <Th>Planned Start</Th>
               <Th>Assigned Technician</Th>
               <Th>Created by</Th>
+              <Th>
+                <span className="sr-only">Actions</span>
+              </Th>
             </tr>
           </thead>
           <tbody>
@@ -65,13 +89,29 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                 </Td>
                 <Td>{j.clientId}</Td>
                 <Td className="max-w-80 truncate">{j.productDescription}</Td>
-                <Td>{j.testInfo?.testCategory ? TEST_CATEGORY_LABEL[j.testInfo.testCategory] : ""}</Td>
                 <Td>
-                  <Badge tone={STATUS_TONE[j.status]}>{STATUS_LABEL[j.status]}</Badge>
+                  {j.testInfo?.testCategory
+                    ? TEST_CATEGORY_LABEL[j.testInfo.testCategory]
+                    : ""}
                 </Td>
-                <Td className="whitespace-nowrap">{formatDateTime(j.testInfo?.plannedStart)}</Td>
+                <Td>
+                  <Badge tone={STATUS_TONE[j.status]}>
+                    {STATUS_LABEL[j.status]}
+                  </Badge>
+                </Td>
+                <Td className="whitespace-nowrap">
+                  {formatDateTime(j.testInfo?.plannedStart)}
+                </Td>
                 <Td>{j.testInfo?.assignedTechnician?.name}</Td>
                 <Td>{j.createdBy.name}</Td>
+                <Td>
+                  {canRemoveJob(j, me) && (
+                    <RemoveJobButton
+                      jobId={j.id}
+                      label={j.jobNo ?? "this JIS"}
+                    />
+                  )}
+                </Td>
               </tr>
             ))}
           </tbody>

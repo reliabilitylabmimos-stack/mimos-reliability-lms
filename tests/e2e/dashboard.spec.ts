@@ -75,6 +75,24 @@ test("lab manager adds and removes a public holiday", async ({ page }) => {
   await expect(page.getByText("No public holidays entered for 2031.")).toBeVisible();
 });
 
+test("lab manager uploads a year of holidays from one CSV file", async ({ page }) => {
+  await login(page, "e2e-lm");
+  await page.goto("/admin/holidays?year=2099");
+  const csv = "Date,Holiday\r\n01/01/2099,E2E upload A\r\n02/01/2099,E2E upload B\r\n31/02/2099,Bad date\r\n05/03/2099,E2E upload C\r\n";
+  await page.getByLabel("Holiday file").setInputFiles({ name: "holidays-2099.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await expect(page.getByTestId("holiday-preview").locator("tbody tr")).toHaveCount(3);
+  await expect(page.getByText("Row 4: Date")).toBeVisible();
+  await page.getByRole("button", { name: "Save 3 holiday(s)" }).click();
+  await expect(page.getByText("Saved: 3 added.")).toBeVisible();
+  await expect(page.locator("tr", { hasText: "E2E upload B" })).toContainText("02/01/2099");
+  await expect(page.locator("tr", { hasText: "E2E upload C" })).toContainText("05/03/2099");
+
+  // Uploading the same file again adds nothing
+  await page.getByLabel("Holiday file").setInputFiles({ name: "holidays-2099.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await page.getByRole("button", { name: "Save 3 holiday(s)" }).click();
+  await expect(page.getByText("Saved: 0 added, 3 already listed (skipped).")).toBeVisible();
+});
+
 test("clean up demo data", async ({ page }) => {
   page.on("dialog", (d) => void d.accept());
   await login(page, "e2e-sysadmin");

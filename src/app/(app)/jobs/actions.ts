@@ -9,7 +9,7 @@ import { todayMyt } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { suggestJobNo } from "@/lib/jis/job-no";
 import { jobFormSchema } from "@/lib/jis/payload";
-import { assertCanEdit, changeStatus, JobConflictError, JobError, loadJob, saveJob, unlockJob } from "@/lib/jis/server";
+import { assertCanEdit, changeStatus, JobConflictError, JobError, loadJob, removeJob, saveJob, unlockJob } from "@/lib/jis/server";
 import { requireUser } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
 import { DRAWING_TYPES, IMAGE_TYPES, MAX_UPLOAD_BYTES, statFile } from "@/lib/storage";
@@ -57,6 +57,20 @@ export async function changeStatusAction(jobId: string, to: JobStatus, reason: s
   try {
     const errors = await changeStatus(jobId, to, reason, me);
     if (!errors.length) revalidatePath(`/jobs/${jobId}`);
+    return { ok: true, errors };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function removeJobAction(jobId: string, reason: string): Promise<ActionResult<{ errors: string[] }>> {
+  const me = await requireUser("TECHNICIAN");
+  try {
+    const errors = await removeJob(jobId, reason, me);
+    if (!errors.length) {
+      revalidatePath("/jobs");
+      revalidatePath("/schedule");
+    }
     return { ok: true, errors };
   } catch (e) {
     return fail(e);

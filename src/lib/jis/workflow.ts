@@ -116,6 +116,17 @@ export function transitionErrors(to: JobStatus, job: JobForChecks): string[] {
   return errs;
 }
 
+/**
+ * Who may remove a JIS from the list (soft delete with reason; the record and
+ * its audit trail are kept). Only Draft or Cancelled jobs: a Lab Manager/Admin
+ * any of them, otherwise the person who created the Draft.
+ */
+export function canRemoveJob(job: { status: JobStatus; lockedAt: Date | null; createdById: string }, user: { id: string; role: Role }): boolean {
+  if (job.lockedAt || (job.status !== "DRAFT" && job.status !== "CANCELLED")) return false;
+  if (hasRole(user.role, "LAB_MANAGER")) return true;
+  return job.status === "DRAFT" && job.createdById === user.id;
+}
+
 /** Who may edit the JIS content. */
 export function canEditJob(
   job: { status: JobStatus; lockedAt: Date | null; createdById: string; assignedTechnicianId: string | null },

@@ -10,7 +10,7 @@ import { hasRole } from "@/lib/roles";
 import { checkEquipmentSelection } from "./equipment-rules";
 import { ALL_CHECKLIST_ITEMS, CRITERIA_CLASSES, ESD_DEFAULT_IMPEDANCE, ESD_DEFAULT_TEST_METHOD } from "./form-text";
 import { emptyCriteria, toInt, toNumber, type JobForm } from "./payload";
-import { allowedTransitions, canEditJob, LOCKED_STATUSES, transitionErrors, type JobForChecks } from "./workflow";
+import { allowedTransitions, canEditJob, canRemoveJob, LOCKED_STATUSES, transitionErrors, type JobForChecks } from "./workflow";
 
 export class JobError extends Error {}
 export class JobConflictError extends JobError {}
@@ -483,6 +483,35 @@ export async function changeStatus(jobId: string, to: JobStatus, reason: string,
       userId: user.id,
       changes: [{ field: "status", old: job.status, new: to }],
       reason: reason.trim() || null,
+    });
+  });
+  return [];
+}
+
+/**
+ * Removes a Draft or Cancelled JIS from the lists (soft delete with reason).
+ * A removed Draft releases its Job No. so it can be used again; the old value
+ * stays in the audit trail. A Cancelled job keeps its Job No.
+ */
+export async function removeJob(jobId: string, reason: string, user: CurrentUser): Promise<string[]> {
+  const job = await db.job.findFirst({ where: { id: jobId, deletedAt: null }, select: { id: true, status: true, lockedAt: true, createdById: true, jobNo: true } });
+  if (!job) throw new JobError("JIS not found.");
+  if (!canRemoveJob(job, user)) throw new JobError("Only Draft or Cancelled JIS can be removed (a Draft by its creator, any by a Lab Manager).");
+  const why = reason.trim().slice(0, 500);
+  if (why.length < 3) return ["Give a reason."];
+  const releaseJobNo = job.status === "DRAFT" && job.jobNo !== null;
+  await db.$transaction(async (tx) => {
+    await tx.job.update({
+      where: { id: job.id },
+      data: { deletedAt: new Date(), deleteReason: why, version: { increment: 1 }, ...(releaseJobNo ? { jobNo: null } : {}) },
+    });
+    await writeAudit(tx, {
+      entityType: "Job",
+      entityId: job.id,
+      action: "SOFT_DELETE",
+      userId: user.id,
+      changes: [{ field: "deletedAt", old: null, new: "removed" }, ...(releaseJobNo ? [{ field: "jobNo", old: job.jobNo, new: null }] : [])],
+      reason: why,
     });
   });
   return [];

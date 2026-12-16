@@ -49,3 +49,21 @@ test("technicians cannot add equipment", async ({ page }) => {
   await page.goto("/equipment/new");
   await expect(page.getByLabel("Eqt ID *")).toHaveCount(0);
 });
+
+test("technician removes an unwanted Draft JIS from the list with a reason", async ({ page }) => {
+  await login(page, "e2e-tech");
+  await page.goto("/jobs");
+  await page.getByRole("button", { name: "New JIS" }).click();
+  await page.waitForURL(/\/jobs\/[^/]+$/);
+  const jobId = new URL(page.url()).pathname.split("/").pop()!;
+  await page.goto("/jobs");
+  const row = page.locator("tr", { has: page.locator(`a[href="/jobs/${jobId}"]`) });
+  await expect(row).toHaveCount(1);
+
+  page.once("dialog", (d) => void d.accept("Created by mistake"));
+  await row.getByRole("button", { name: "Remove" }).click();
+  await expect(page.locator(`a[href="/jobs/${jobId}"]`)).toHaveCount(0);
+  // The record is kept but no longer opens
+  await page.goto(`/jobs/${jobId}`);
+  await expect(page.getByText(/not found|could not be found/i).first()).toBeVisible();
+});

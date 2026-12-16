@@ -35,6 +35,9 @@ async function main() {
   // home-page widgets as the calendar moves on; retire them (soft delete).
   await db.job.updateMany({ where: { jobNo: { startsWith: "E2E-" }, deletedAt: null }, data: { deletedAt: new Date(), deleteReason: "Automated test data from an earlier run" } });
 
+  // Holidays uploaded by the holiday-upload test (year 2099 only).
+  await db.publicHoliday.deleteMany({ where: { date: { gte: new Date("2099-01-01"), lte: new Date("2099-12-31") } } });
+
   // Items added by the "add equipment" test in earlier runs (local test DB only).
   const added = await db.equipment.findMany({ where: { importKey: { startsWith: "E2E-NEW-" } }, select: { id: true } });
   await db.equipmentStatusHistory.deleteMany({ where: { equipmentId: { in: added.map((a) => a.id) } } });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mytLocalToUtc, utcToMytLocal } from "@/lib/dates";
 import { checkEquipmentSelection } from "@/lib/jis/equipment-rules";
 import { suggestJobNo, validateJobNoPattern } from "@/lib/jis/job-no";
-import { allowedTransitions, canEditJob, pinCountErrors, transitionErrors, type JobForChecks } from "@/lib/jis/workflow";
+import { allowedTransitions, canEditJob, canRemoveJob, pinCountErrors, transitionErrors, type JobForChecks } from "@/lib/jis/workflow";
 
 describe("Job No. pattern", () => {
   it("is manual when empty", () => {
@@ -99,5 +99,26 @@ describe("workflow", () => {
   });
   it("requires END after START", () => {
     expect(transitionErrors("TEST_COMPLETED", { ...ready, testEnd: ready.testStart })).toContain("Test END must be after Test START.");
+  });
+});
+
+describe("canRemoveJob", () => {
+  const tech = { id: "t1", role: "TECHNICIAN" as const };
+  const other = { id: "t2", role: "TECHNICIAN" as const };
+  const lm = { id: "m1", role: "LAB_MANAGER" as const };
+  const job = (status: "DRAFT" | "CANCELLED" | "REGISTERED" | "VERIFIED", lockedAt: Date | null = null) => ({ status, lockedAt, createdById: "t1" });
+
+  it("lets the creator remove their own Draft, but not someone else's", () => {
+    expect(canRemoveJob(job("DRAFT"), tech)).toBe(true);
+    expect(canRemoveJob(job("DRAFT"), other)).toBe(false);
+  });
+  it("lets only a Lab Manager+ remove a Cancelled job", () => {
+    expect(canRemoveJob(job("CANCELLED"), tech)).toBe(false);
+    expect(canRemoveJob(job("CANCELLED"), lm)).toBe(true);
+  });
+  it("never allows removing active, verified or locked jobs", () => {
+    expect(canRemoveJob(job("REGISTERED"), lm)).toBe(false);
+    expect(canRemoveJob(job("VERIFIED", new Date()), lm)).toBe(false);
+    expect(canRemoveJob(job("DRAFT", new Date()), lm)).toBe(false);
   });
 });
