@@ -70,7 +70,7 @@ In the Vercel project, open the **Storage** tab.
 
 1. **Create Database → Blob → Continue**.
 2. Name: `mimos-lms-files`. Access: **Private**. Region: **Singapore** if offered. **Create**, connect to **Production** and **Preview**.
-3. Vercel adds `BLOB_READ_WRITE_TOKEN` automatically.
+3. Vercel adds `BLOB_STORE_ID` and `BLOB_WEBHOOK_PUBLIC_KEY` automatically (older stores add `BLOB_READ_WRITE_TOKEN` instead). Either works. **Redeploy** afterwards so the app sees them.
 
 ### Step 4 – Gmail sender and App Password
 
@@ -87,7 +87,7 @@ Vercel → project → **Settings → Environment Variables**. Add each one belo
 |---|---|
 | `DATABASE_URL` | Added by Neon in Step 3 – leave it. |
 | `DIRECT_URL` | Copy the value of `DATABASE_URL_UNPOOLED` (click the eye icon → copy). |
-| `BLOB_READ_WRITE_TOKEN` | Added by Blob in Step 3 – leave it. |
+| `BLOB_STORE_ID` (or `BLOB_READ_WRITE_TOKEN`) | Added by Blob in Step 3 – leave it. |
 | `AUTH_SECRET` | A long random text. On this PC run `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` and paste the result. |
 | `CRON_SECRET` | Another random text, made the same way. |
 | `SMTP_HOST` | `smtp.gmail.com` |
@@ -197,7 +197,7 @@ npm run create-admin -- admin "Local Admin"
 npm run dev                     # http://localhost:3000
 ```
 
-Without `BLOB_READ_WRITE_TOKEN`, uploads go to `.local-blob/`; without `SMTP_HOST`, e-mails are recorded in the Outbox but not sent.
+Without `BLOB_STORE_ID` / `BLOB_READ_WRITE_TOKEN`, uploads go to `.local-blob/`; without `SMTP_HOST`, e-mails are recorded in the Outbox but not sent.
 
 | Command | What it does |
 |---|---|

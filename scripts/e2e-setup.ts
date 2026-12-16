@@ -31,6 +31,15 @@ async function main() {
   }
   await db.user.deleteMany({ where: { username: { startsWith: "e2e-new-" } } });
 
+  // JIS records left by earlier test runs would push demo jobs out of the
+  // home-page widgets as the calendar moves on; retire them (soft delete).
+  await db.job.updateMany({ where: { jobNo: { startsWith: "E2E-" }, deletedAt: null }, data: { deletedAt: new Date(), deleteReason: "Automated test data from an earlier run" } });
+
+  // Items added by the "add equipment" test in earlier runs (local test DB only).
+  const added = await db.equipment.findMany({ where: { importKey: { startsWith: "E2E-NEW-" } }, select: { id: true } });
+  await db.equipmentStatusHistory.deleteMany({ where: { equipmentId: { in: added.map((a) => a.id) } } });
+  await db.equipment.deleteMany({ where: { id: { in: added.map((a) => a.id) } } });
+
   // Test-only equipment item (valid far into the future, so it never appears in reminder lists).
   await db.equipment.upsert({
     where: { importKey: "E2E-CAL01" },
