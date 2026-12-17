@@ -9,11 +9,17 @@ export interface AppSettings {
   jobNoPattern: string;
   /** Lower-case domains such as "mimos.my". Empty = any domain allowed on user records. */
   allowedEmailDomains: string[];
+  /**
+   * Calibration e-mails go ONLY to these addresses (e.g. a group mailbox).
+   * Empty = each recipient user gets their own e-mail. In-app notifications are unaffected.
+   */
+  calibrationEmailTo: string[];
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   jobNoPattern: "",
   allowedEmailDomains: [],
+  calibrationEmailTo: [],
 };
 
 export async function getSettings(): Promise<AppSettings> {

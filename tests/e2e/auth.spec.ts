@@ -22,6 +22,12 @@ test("unauthenticated requests are rejected", async ({ page, request }) => {
     expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(401);
   for (const path of ["/notifications", "/admin/outbox", "/admin/notifications", "/equipment/abc12345"])
     expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(307);
+  // The MIMOS logo is the only public file (shown on the login page)
+  const logo = await request.get("/mimos-logo.png", { maxRedirects: 0 });
+  expect(logo.status()).toBe(200);
+  expect(logo.headers()["content-type"]).toContain("image/png");
+  await page.goto("/login");
+  await expect(page.getByRole("img", { name: "MIMOS" })).toBeVisible();
 });
 
 test("account locks after 5 failed attempts", async ({ page }, info) => {

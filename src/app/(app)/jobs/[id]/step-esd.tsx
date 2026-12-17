@@ -8,6 +8,7 @@ import {
   CRITERIA_CLASSES,
   CRITERIA_TEXT,
   ESD_OPERATION_MODES,
+  ESD_GROUNDING,
   ESD_TEST_SETUPS,
   LEVEL_X_NOTE,
   POLARITY_LABEL,
@@ -95,6 +96,7 @@ export function StepEsd(props: StepProps) {
           <TextField label="Impedance Module:" value={e.impedanceModule} onChange={set("impedanceModule")} />
           <Choice label="Operation Mode :" options={ESD_OPERATION_MODES} value={e.operationMode} onChange={set("operationMode")} />
           <Choice label="Test Setup :" options={ESD_TEST_SETUPS} value={e.testSetup} onChange={set("testSetup")} />
+          <Choice label="Test Setup grounding :" options={ESD_GROUNDING} value={e.testSetupGrounding} onChange={set("testSetupGrounding")} />
         </div>
         <p className="text-sm font-medium">Test Levels (circle the requirement)</p>
         <div className="grid gap-4 sm:grid-cols-2">

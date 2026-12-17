@@ -3,7 +3,7 @@
 import type { CriteriaClass, TestCategory } from "@/generated/prisma/enums";
 
 export const FORM_CODE = "REL-F4-04";
-export const FORM_REV = "Rev D";
+export const FORM_REV = "Rev E";
 
 export const TEST_CATEGORY_LABEL: Record<TestCategory, string> = {
   CLIMATIC: "Climatic",
@@ -59,6 +59,7 @@ export const ESD_DEFAULT_TEST_METHOD = "IEC 61000-4-2";
 export const ESD_DEFAULT_IMPEDANCE = "330 Ohm / 150 pF";
 export const ESD_OPERATION_MODES = ["Operating", "Non-operating"] as const;
 export const ESD_TEST_SETUPS = ["Table Top", "Floor Standing"] as const;
+export const ESD_GROUNDING = ["Grounded", "Ungrounded"] as const; // Rev E
 
 export const CD_LEVELS: { level: string; kv: number | null }[] = [
   { level: "1", kv: 2 },

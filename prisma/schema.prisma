@@ -229,6 +229,7 @@ model InspectionRow {
   testUnitId         String?
   labTempC           Decimal?  @db.Decimal(6, 2)
   labHumidityRh      Decimal?  @db.Decimal(6, 2)
+  labAtmPressKpa     Decimal?  @db.Decimal(8, 2) // Rev E: Lab Condition – Atm Press (kPa)
   pictureTaken       Boolean?
   inspectionVisual     String?
   inspectionFunctional String?
@@ -317,6 +318,7 @@ model EsdPlan {
   impedanceModule    String?  @default("330 Ohm / 150 pF")
   operationMode      String? // "Operating" | "Non-operating"
   testSetup          String? // "Table Top" | "Floor Standing"
+  testSetupGrounding String? // Rev E: "Grounded" | "Ungrounded"
   cdLevel            String? // "1" | "2" | "3" | "4" | "X"
   cdSpecialKv        Decimal? @db.Decimal(8, 2)
   adLevel            String?

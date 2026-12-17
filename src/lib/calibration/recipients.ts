@@ -24,6 +24,16 @@ export interface Recipient {
   email: string | null;
 }
 
+/**
+ * Where the e-mail copies go. With a group address configured, only the group
+ * address receives e-mail (one digest, no personal copies); otherwise each
+ * recipient's own address.
+ */
+export function emailTargets(recipients: Recipient[], onlyTo: string[]): { email: string; userId: string | null }[] {
+  if (onlyTo.length) return onlyTo.map((email) => ({ email: email.trim().toLowerCase(), userId: null }));
+  return recipients.filter((r): r is Recipient & { email: string } => !!r.email).map((r) => ({ email: r.email, userId: r.userId }));
+}
+
 /** Admin includes all Lab Manager rights, so Admins are treated as Lab Managers here. */
 function isLabManager(u: RecipientUser) {
   return u.role === "LAB_MANAGER" || u.role === "ADMIN";

@@ -9,8 +9,9 @@ import type { Prisma } from "@/generated/prisma/client";
 import { dbDateToIso, formatIsoDate, isoToDbDate } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
+import { getSettings } from "@/lib/settings";
 import { buildDigest, type DigestItem } from "./digest";
-import { recipientsFor } from "./recipients";
+import { emailTargets, recipientsFor } from "./recipients";
 import { calibrationStatus, type CalibrationStatus } from "./status";
 import { currentStage, TRIGGER_LABEL, triggerKey, type TriggerStage } from "./triggers";
 
@@ -54,6 +55,7 @@ export async function runCalibrationCheck(opts: { today: string; source: "cron" 
     select: { id: true, name: true, email: true, role: true, emailNotifications: true },
   });
   const extras = await db.equipmentRecipient.findMany({ where: { deletedAt: null }, select: { equipmentId: true, userId: true, email: true } });
+  const { calibrationEmailTo } = await getSettings();
   const baseUrl = process.env.APP_BASE_URL || "http://localhost:3000";
 
   let notificationsCreated = 0;
@@ -82,7 +84,14 @@ export async function runCalibrationCheck(opts: { today: string; source: "cron" 
           daysRemaining: s.stage.daysRemaining,
           isoScope: s.item.isoScope,
         };
-        for (const r of recipientsFor(s.item, s.stage.type === "OVERDUE_WEEKLY", users, extras)) {
+        const recipients = recipientsFor(s.item, s.stage.type === "OVERDUE_WEEKLY", users, extras);
+        for (const t of emailTargets(recipients, calibrationEmailTo)) {
+          const d = digests.get(t.email) ?? { userId: t.userId, items: [], keys: [] };
+          d.items.push(digestItem);
+          d.keys.push(key);
+          digests.set(t.email, d);
+        }
+        for (const r of recipients) {
           if (r.userId) {
             const n = await tx.notification.createMany({
               data: [
@@ -98,12 +107,6 @@ export async function runCalibrationCheck(opts: { today: string; source: "cron" 
               skipDuplicates: true,
             });
             notificationsCreated += n.count;
-          }
-          if (r.email) {
-            const d = digests.get(r.email) ?? { userId: r.userId, items: [], keys: [] };
-            d.items.push(digestItem);
-            d.keys.push(key);
-            digests.set(r.email, d);
           }
         }
       }

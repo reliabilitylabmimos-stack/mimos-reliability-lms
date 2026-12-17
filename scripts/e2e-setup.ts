@@ -64,7 +64,7 @@ async function main() {
   await db.emailOutbox.deleteMany({});
   await db.notification.deleteMany({ where: { type: "CALIBRATION" } });
   await db.calibrationTrigger.deleteMany({});
-  await db.setting.deleteMany({ where: { key: "lastCalibrationRun" } });
+  await db.setting.deleteMany({ where: { key: { in: ["lastCalibrationRun", "calibrationEmailTo"] } } });
 }
 
 main()

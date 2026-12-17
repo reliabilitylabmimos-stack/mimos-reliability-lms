@@ -9,7 +9,7 @@ import { isIsoDate, todayMyt } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { requireUser } from "@/lib/session";
-import { emailDomainAllowed, getSettings } from "@/lib/settings";
+import { emailDomainAllowed, getSettings, setSetting } from "@/lib/settings";
 
 const emailSchema = z.string().trim().toLowerCase().email();
 
@@ -52,6 +52,25 @@ export async function sendPendingNowAction(): Promise<{ sent: number; failed: nu
   const r = await processOutbox(EMAIL_BATCH_SIZE);
   revalidatePath("/admin/outbox");
   return r;
+}
+
+/** Group mailbox(es) that receive ALL calibration e-mails instead of personal copies. Empty = personal e-mails. */
+export async function setCalibrationEmailToAction(raw: string): Promise<{ error?: string }> {
+  const me = await requireUser("ADMIN");
+  const parts = raw
+    .split(/[\s,;]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  if (parts.length > 5) return { error: "Enter at most 5 addresses." };
+  for (const p of parts) if (!emailSchema.safeParse(p).success) return { error: `"${p}" is not a valid e-mail address.` };
+  const next = [...new Set(parts)];
+  const { calibrationEmailTo: prev } = await getSettings();
+  await db.$transaction(async (tx) => {
+    await setSetting(tx, "calibrationEmailTo", next);
+    await writeAudit(tx, { entityType: "Setting", entityId: "calibrationEmailTo", action: "UPDATE", userId: me.id, changes: [{ field: "calibrationEmailTo", old: prev, new: next }] });
+  });
+  revalidatePath("/admin/notifications");
+  return {};
 }
 
 export async function addRecipientAction(equipmentId: string | null, userId: string | null, email: string): Promise<{ error?: string }> {

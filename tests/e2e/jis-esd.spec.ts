@@ -53,6 +53,7 @@ test("technician completes an ESD JIS; engineer verifies and it locks", async ({
   await row.getByLabel("Test Unit ID").fill("TU-1");
   await row.getByLabel("Lab Condition Temp (°C)").fill("23.5");
   await row.getByLabel("Lab Condition Humidity (%RH)").fill("55");
+  await row.getByLabel("Lab Condition Atm Press (kPa)").fill("101.3");
   await row.getByLabel("Inspection Result Visual").fill("No damage");
   await row.getByLabel("Inspection Result Functional").fill("Pass");
   await row.getByTestId("file-input").setInputFiles({ name: "sample.png", mimeType: "image/png", buffer: await makePng(page, "Sample photo") });
@@ -91,6 +92,7 @@ test("technician completes an ESD JIS; engineer verifies and it locks", async ({
   // Step 6 – Appendix B
   await page.getByRole("button", { name: "Operating", exact: true }).click();
   await page.getByRole("button", { name: "Table Top" }).click();
+  await page.getByRole("button", { name: "Grounded", exact: true }).click();
   await page.getByLabel("Contact Discharge (CD) level 2").check();
   await page.getByLabel("Air Discharge (AD) level 3").check();
   await page.getByLabel("CD No. of Test Point :").fill("2");
@@ -158,6 +160,10 @@ test("technician completes an ESD JIS; engineer verifies and it locks", async ({
   await expect(page.getByText("CD2", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("AD1", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("cell", { name: "Power button" })).toBeVisible();
+  // Rev E fields
+  await expect(page.getByRole("columnheader", { name: "Atm Press (kPa)" }).first()).toBeVisible();
+  await expect(page.getByRole("cell", { name: "101.3", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Table Top / Grounded" })).toBeVisible();
 });
 
 test("verified JIS can only be unlocked by a Lab Manager with a reason", async ({ page }, info) => {

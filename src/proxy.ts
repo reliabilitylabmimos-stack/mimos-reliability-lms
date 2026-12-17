@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 
 // Every page and API route requires a session, except the login page,
-// Auth.js endpoints and the cron route (which checks CRON_SECRET itself).
-const PUBLIC_PATHS = ["/login", "/logout"];
+// Auth.js endpoints, the cron route (which checks CRON_SECRET itself) and the
+// MIMOS logo shown on the login page.
+const PUBLIC_PATHS = ["/login", "/logout", "/mimos-logo.png"];
 const PUBLIC_PREFIXES = ["/api/auth/", "/api/cron/"];
 
 export default auth((req) => {

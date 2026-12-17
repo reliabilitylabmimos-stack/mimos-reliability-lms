@@ -4,7 +4,43 @@ import { useState, useTransition } from "react";
 import { Alert, Button, Input, Label } from "@/components/ui";
 import type { CheckSummary } from "@/lib/calibration/check";
 import { CALIBRATION_STATUS_LABEL, type CalibrationStatus } from "@/lib/calibration/status";
-import { runCheckNowAction, sendTestEmailAction } from "./actions";
+import { useRouter } from "next/navigation";
+import { runCheckNowAction, sendTestEmailAction, setCalibrationEmailToAction } from "./actions";
+
+/** Group mailbox that receives all calibration e-mails (instead of personal copies). */
+export function CalibrationEmailToForm({ current }: { current: string[] }) {
+  const router = useRouter();
+  const [value, setValue] = useState(current.join(", "));
+  const [msg, setMsg] = useState<{ tone: "error" | "success"; text: string } | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="cal-email-to">Send calibration e-mails only to</Label>
+      <div className="flex flex-wrap gap-2">
+        <Input
+          id="cal-email-to"
+          className="max-w-md"
+          placeholder="e.g. group mailbox – leave empty for personal e-mails"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+        <Button
+          disabled={pending}
+          onClick={() =>
+            start(async () => {
+              const res = await setCalibrationEmailToAction(value);
+              setMsg(res.error ? { tone: "error", text: res.error } : { tone: "success", text: value.trim() ? "Saved. Calibration e-mails now go only to this address." : "Saved. Each recipient gets their own e-mail again." });
+              if (!res.error) router.refresh();
+            })
+          }
+        >
+          {pending ? "Saving…" : "Save"}
+        </Button>
+      </div>
+      {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+    </div>
+  );
+}
 
 export function TestEmailForm({ defaultAddress }: { defaultAddress: string }) {
   const [to, setTo] = useState(defaultAddress);

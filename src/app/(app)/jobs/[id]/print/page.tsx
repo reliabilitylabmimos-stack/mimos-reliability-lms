@@ -77,7 +77,7 @@ export default async function PrintJobPage({ params }: { params: Promise<{ id: s
           <th className={head} rowSpan={2}>No</th>
           <th className={head} rowSpan={2}>Client Unit ID</th>
           <th className={head} rowSpan={2}>Test Unit ID</th>
-          <th className={head} colSpan={2}>Lab Condition</th>
+          <th className={head} colSpan={3}>Lab Condition</th>
           <th className={head} rowSpan={2}>Picture Taken</th>
           <th className={head} colSpan={2}>Inspection Result</th>
           <th className={head} rowSpan={2}>Performed By</th>
@@ -85,6 +85,7 @@ export default async function PrintJobPage({ params }: { params: Promise<{ id: s
         <tr>
           <th className={head}>Temp (°C)</th>
           <th className={head}>Humidity (%RH)</th>
+          <th className={head}>Atm Press (kPa)</th>
           <th className={head}>Visual</th>
           <th className={head}>Functional</th>
         </tr>
@@ -99,6 +100,7 @@ export default async function PrintJobPage({ params }: { params: Promise<{ id: s
             <td className={cell}>{r.testUnitId}</td>
             <td className={cell}>{r.labTempC?.toString()}</td>
             <td className={cell}>{r.labHumidityRh?.toString()}</td>
+            <td className={cell}>{r.labAtmPressKpa?.toString()}</td>
             <td className={cell}>{yn(r.pictureTaken)}</td>
             <td className={cell}>{r.inspectionVisual}</td>
             <td className={cell}>{r.inspectionFunctional}</td>
@@ -107,7 +109,7 @@ export default async function PrintJobPage({ params }: { params: Promise<{ id: s
         ))}
         {rows.length === 0 && (
           <tr>
-            <td className={cell} colSpan={11}>
+            <td className={cell} colSpan={12}>
               &nbsp;
             </td>
           </tr>
@@ -382,7 +384,10 @@ export default async function PrintJobPage({ params }: { params: Promise<{ id: s
                   <td className={head}>Operation Mode :</td>
                   <td className={cell}>{e?.operationMode}</td>
                   <td className={head}>Test Setup :</td>
-                  <td className={cell}>{e?.testSetup}</td>
+                  <td className={cell}>
+                    {e?.testSetup}
+                    {e?.testSetupGrounding && ` / ${e.testSetupGrounding}`}
+                  </td>
                 </tr>
               </tbody>
             </table>

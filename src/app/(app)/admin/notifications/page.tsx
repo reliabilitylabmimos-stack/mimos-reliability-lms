@@ -6,15 +6,18 @@ import { formatDateTime } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { emailConfigured } from "@/lib/email";
 import { requireUser } from "@/lib/session";
-import { CheckResult, RunCheckForm, TestEmailForm } from "./notification-forms";
+import { getSettings } from "@/lib/settings";
+import { CalibrationEmailToForm, CheckResult, RunCheckForm, TestEmailForm } from "./notification-forms";
 
 export default async function NotificationSettingsPage() {
   const me = await requireUser("ADMIN");
-  const [last, extras, users] = await Promise.all([
+  const [last, extras, users, settings] = await Promise.all([
     db.setting.findUnique({ where: { key: "lastCalibrationRun" } }),
     db.equipmentRecipient.findMany({ where: { equipmentId: null, deletedAt: null }, include: { user: { select: { name: true, email: true } } } }),
     db.user.findMany({ where: { isActive: true, deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    getSettings(),
   ]);
+  const groupTo = settings.calibrationEmailTo;
   const lastRun = last?.value as (CheckSummary & { at: string }) | undefined;
 
   return (
@@ -36,6 +39,16 @@ export default async function NotificationSettingsPage() {
             Open the Outbox →
           </Link>
         </p>
+      </Card>
+
+      <Card>
+        <CardTitle>Calibration e-mail recipient</CardTitle>
+        <p className="mb-3 text-sm text-muted-foreground" data-testid="email-mode">
+          {groupTo.length
+            ? `All calibration e-mails go only to ${groupTo.join(", ")}. Users still see reminders in the app (bell and Notification Centre) but get no personal e-mail.`
+            : "No group address set: each recipient below gets the e-mail at the address on their user account."}
+        </p>
+        <CalibrationEmailToForm current={groupTo} />
       </Card>
 
       <Card>

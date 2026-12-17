@@ -19,6 +19,7 @@ function newRow(meId: string, today: string, no: number): InspectionRowForm {
     testUnitId: "",
     labTempC: "",
     labHumidityRh: "",
+    labAtmPressKpa: "",
     pictureTaken: null,
     inspectionVisual: "",
     inspectionFunctional: "",
@@ -164,6 +165,7 @@ function InspectionRowCard(props: StepProps & { row: InspectionRowForm; index: n
         <TextField label="Test Unit ID" value={row.testUnitId} onChange={set("testUnitId")} />
         <NumberField label="Lab Condition Temp (°C)" value={row.labTempC} onChange={set("labTempC")} />
         <NumberField label="Lab Condition Humidity (%RH)" value={row.labHumidityRh} onChange={set("labHumidityRh")} />
+        <NumberField label="Lab Condition Atm Press (kPa)" value={row.labAtmPressKpa} onChange={set("labAtmPressKpa")} />
         <SelectField
           label="Picture Taken"
           value={row.pictureTaken === null ? null : row.pictureTaken ? "Y" : "N"}

@@ -112,3 +112,33 @@ test("cron route runs the check with the correct secret (counts only in the resp
   const body = await res.json();
   expect(Object.keys(body).sort()).toEqual(["emailsQueued", "failed", "newTriggers", "notifications", "sent", "today"]);
 });
+
+test("group address: calibration e-mails go only to the group mailbox", async ({ page }) => {
+  page.on("dialog", (d) => void d.accept());
+  await login(page, "e2e-sysadmin");
+  await page.goto("/admin/notifications");
+  await page.getByLabel("Send calibration e-mails only to").fill("not-an-email");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText('"not-an-email" is not a valid e-mail address.')).toBeVisible();
+  await page.getByLabel("Send calibration e-mails only to").fill("lab-group@example.invalid");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByTestId("email-mode")).toContainText("go only to lab-group@example.invalid");
+
+  await page.goto("/admin/outbox");
+  const lmBefore = await page.getByTestId("outbox-row").filter({ hasText: "e2e-lm@example.invalid" }).count();
+
+  await page.goto("/admin/notifications");
+  await page.getByLabel("As of date (optional, for testing)").fill("2027-01-11");
+  await page.getByRole("button", { name: "Run check now" }).click();
+  await expect(page.getByText(/manual, as of 2027-01-11\) – [1-9]\d* new reminder/)).toBeVisible({ timeout: 30_000 });
+
+  await page.goto("/admin/outbox");
+  await expect(page.getByTestId("outbox-row").filter({ hasText: "lab-group@example.invalid" })).toHaveCount(1);
+  await expect(page.getByTestId("outbox-row").filter({ hasText: "e2e-lm@example.invalid" })).toHaveCount(lmBefore);
+
+  // Clear it again: back to personal e-mails
+  await page.goto("/admin/notifications");
+  await page.getByLabel("Send calibration e-mails only to").fill("");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByTestId("email-mode")).toContainText("No group address set");
+});

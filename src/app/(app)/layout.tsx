@@ -32,7 +32,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="min-h-screen">
       <header className="no-print border-b border-border bg-background">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <Link href="/" className="font-semibold">
+          <Link href="/" className="flex items-center gap-2 font-semibold">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/mimos-logo.png" alt="MIMOS" width={36} height={36} className="h-9 w-9 rounded-sm" />
             Reliability Lab LMS
           </Link>
           <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">

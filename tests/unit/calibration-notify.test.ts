@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildDigest, digestSubject, type DigestItem } from "@/lib/calibration/digest";
 import { computeDueDate, validateCalibrationInput } from "@/lib/calibration/record-rules";
-import { recipientsFor, type RecipientUser } from "@/lib/calibration/recipients";
+import { emailTargets, recipientsFor, type RecipientUser } from "@/lib/calibration/recipients";
 import { currentStage, triggerKey } from "@/lib/calibration/triggers";
 import { cronAuthorized } from "@/lib/cron-auth";
 import { addDays } from "@/lib/dates";
@@ -153,5 +153,22 @@ describe("new calibration record", () => {
   it("rejects future calibration dates and due dates before calibration", () => {
     expect(validateCalibrationInput({ calibrationDate: "2026-12-12", intervalYears: "1", dueDate: "2027-12-12", overrideReason: "" }, "2026-12-11").errors.calibrationDate).toBeTruthy();
     expect(validateCalibrationInput({ calibrationDate: "2026-12-01", intervalYears: "1", dueDate: "2026-11-01", overrideReason: "x x x x" }, "2026-12-11").errors.dueDate).toBeTruthy();
+  });
+});
+
+describe("emailTargets (group mailbox)", () => {
+  const recipients = [
+    { userId: "u1", email: "lm@example.invalid" },
+    { userId: "u2", email: null },
+    { userId: null, email: "extra@example.invalid" },
+  ];
+  it("without a group address, each recipient's own e-mail", () => {
+    expect(emailTargets(recipients, [])).toEqual([
+      { email: "lm@example.invalid", userId: "u1" },
+      { email: "extra@example.invalid", userId: null },
+    ]);
+  });
+  it("with a group address, only the group address (no personal copies)", () => {
+    expect(emailTargets(recipients, ["Group@Example.invalid"])).toEqual([{ email: "group@example.invalid", userId: null }]);
   });
 });
