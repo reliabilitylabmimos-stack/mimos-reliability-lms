@@ -165,6 +165,13 @@ export async function saveJob(jobId: string, baseVersion: number, form: JobForm,
     }
   }
 
+  // Form type follows Test Category: an ESD form stays ESD, a General form never becomes ESD.
+  const wasEsd = job.testInfo?.testCategory === "ESD";
+  if ((form.testInfo.testCategory === "ESD") !== wasEsd) {
+    fieldErrors["testInfo.testCategory"] = wasEsd ? "This is an ESD form; Test Category stays ESD." : "ESD tests use the ESD form – create a new JIS with “ESD form”.";
+    form = { ...form, testInfo: { ...form.testInfo, testCategory: job.testInfo?.testCategory ?? null } };
+  }
+
   // User references must exist
   const users = await validUserIds([
     form.inspectionVerifiedById,

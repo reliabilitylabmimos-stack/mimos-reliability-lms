@@ -24,12 +24,21 @@ export function StepTestInfo({ form, patch, users }: StepProps) {
           <TextField label="Planned Start" type="datetime-local" value={t.plannedStart} onChange={setDt("plannedStart")} />
           <TextField label="Planned End" type="datetime-local" value={t.plannedEnd} onChange={setDt("plannedEnd")} />
           <UserField label="Assigned Technician" value={t.assignedTechnicianId} users={users} onChange={(v) => patch((f) => void (f.testInfo.assignedTechnicianId = v))} />
-          <SelectField
-            label="Test Category"
-            value={t.testCategory}
-            onChange={(v) => patch((f) => void (f.testInfo.testCategory = v))}
-            options={TEST_CATEGORIES.map((c) => ({ value: c, label: TEST_CATEGORY_LABEL[c] }))}
-          />
+          {t.testCategory === "ESD" ? (
+            <div>
+              <span className="mb-1 block text-sm font-medium">Test Category</span>
+              <p className="rounded-md border border-border bg-muted px-3 py-2 text-sm" data-testid="category-fixed">
+                ESD <span className="text-muted-foreground">(ESD form – fixed)</span>
+              </p>
+            </div>
+          ) : (
+            <SelectField
+              label="Test Category"
+              value={t.testCategory}
+              onChange={(v) => patch((f) => void (f.testInfo.testCategory = v))}
+              options={TEST_CATEGORIES.filter((c) => c !== "ESD").map((c) => ({ value: c, label: TEST_CATEGORY_LABEL[c] }))}
+            />
+          )}
         </div>
       </fieldset>
     </div>

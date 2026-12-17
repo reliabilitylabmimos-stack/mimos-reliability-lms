@@ -53,7 +53,7 @@ test("technicians cannot add equipment", async ({ page }) => {
 test("technician removes an unwanted Draft JIS from the list with a reason", async ({ page }) => {
   await login(page, "e2e-tech");
   await page.goto("/jobs");
-  await page.getByRole("button", { name: "New JIS" }).click();
+  await page.getByRole("button", { name: "General form" }).click();
   await page.waitForURL(/\/jobs\/[^/]+$/);
   const jobId = new URL(page.url()).pathname.split("/").pop()!;
   await page.goto("/jobs");
@@ -66,4 +66,30 @@ test("technician removes an unwanted Draft JIS from the list with a reason", asy
   // The record is kept but no longer opens
   await page.goto(`/jobs/${jobId}`);
   await expect(page.getByText(/not found|could not be found/i).first()).toBeVisible();
+});
+
+test("General form: Appendix A step, no Appendix B, ESD not selectable; rows 4+ go to Appendix A", async ({ page }) => {
+  page.on("dialog", (d) => void d.accept("x"));
+  await login(page, "e2e-tech");
+  await page.goto("/jobs");
+  await page.getByRole("button", { name: "General form" }).click();
+  await page.waitForURL(/\/jobs\/[^/]+$/);
+  await expect(page.getByTestId("form-type")).toHaveText("General form");
+  const steps = page.getByRole("navigation", { name: "Form steps" });
+  await expect(steps.getByRole("button")).toHaveText(["1. Job header", "2. Incoming Inspection", "3. Test Information", "4. Test Setup Checklist", "5. Appendix A"]);
+
+  // Step 3: ESD is not offered on a General form
+  await steps.getByRole("button", { name: "3. Test Information" }).click();
+  await expect(page.getByLabel("Test Category").locator("option", { hasText: "ESD" })).toHaveCount(0);
+
+  // Step 2: three rows max, then continue in Appendix A
+  await steps.getByRole("button", { name: "2. Incoming Inspection" }).click();
+  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "+ Add sample row" }).click();
+  await expect(page.getByRole("button", { name: "+ Add sample row" })).toHaveCount(0);
+  await steps.getByRole("button", { name: "5. Appendix A" }).click();
+  await page.getByRole("button", { name: "+ Add row" }).click();
+  await expect(page.getByTestId("inspection-row-3")).toBeVisible();
+  await page.getByLabel("Monitoring and Observation :").fill("Observed OK");
+  await page.getByRole("button", { name: "Save now" }).click();
+  await expect(page.getByTestId("save-state")).toContainText("Saved");
 });

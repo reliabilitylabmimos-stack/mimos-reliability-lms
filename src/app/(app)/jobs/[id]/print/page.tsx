@@ -338,7 +338,7 @@ export default async function PrintJobPage({ params }: { params: Promise<{ id: s
       {/* ── Appendix A ── */}
       <section className="mt-8 break-before-page">
         <FormHeader title="APPENDIX A : Product Information and Inspection" page="" />
-        {inspectionTable(job.inspectionRows)}
+        {inspectionTable(job.inspectionRows.slice(3))}
         {photos.length > 0 && (
           <div className="mt-2 grid grid-cols-3 gap-2">
             {photos.map((p) => {

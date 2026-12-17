@@ -14,7 +14,7 @@ import { changeStatusAction, saveJobAction, unlockJobAction, type AttachmentView
 import type { UserOption } from "./fields";
 import { StepEsd } from "./step-esd";
 import { StepHeader } from "./step-header";
-import { StepInspection } from "./step-inspection";
+import { StepAppendixA, StepInspection } from "./step-inspection";
 import { StepSetup } from "./step-setup";
 import { StepTestInfo } from "./step-test-info";
 import type { EquipmentOption, StepProps } from "./types";
@@ -120,7 +120,8 @@ export function JisEditor(p: JisEditorProps) {
     { title: "2. Incoming Inspection", el: StepInspection },
     { title: "3. Test Information", el: StepTestInfo },
     { title: "4. Test Setup Checklist", el: StepSetup },
-    ...(isEsd ? [{ title: "5. Appendix B – ESD", el: StepEsd }] : []),
+    { title: "5. Appendix A", el: StepAppendixA },
+    ...(isEsd ? [{ title: "6. Appendix B – ESD", el: StepEsd }] : []),
   ];
   const current = steps[Math.min(step, steps.length - 1)];
 
@@ -182,6 +183,9 @@ export function JisEditor(p: JisEditorProps) {
           <h1 className="text-lg font-semibold">
             {FORM_CODE} Job Information Sheet {form.header.jobNo && `– ${form.header.jobNo}`}
           </h1>
+          <Badge tone={isEsd ? "blue" : "gray"} data-testid="form-type">
+            {isEsd ? "ESD form" : "General form"}
+          </Badge>
           <Badge tone={STATUS_TONE[p.status]} data-testid="job-status">
             {STATUS_LABEL[p.status]}
           </Badge>

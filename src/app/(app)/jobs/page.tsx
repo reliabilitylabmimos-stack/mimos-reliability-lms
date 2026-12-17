@@ -36,7 +36,13 @@ export default async function JobsPage({
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <CardTitle className="mb-0">Job Information Sheets</CardTitle>
         <form action={createJobAction} className="ml-auto">
-          <Button type="submit">New JIS</Button>
+          <span className="mr-1 text-sm text-muted-foreground">New JIS:</span>
+          <Button type="submit" name="form" value="general" className="mr-2">
+            General form
+          </Button>
+          <Button type="submit" name="form" value="esd">
+            ESD form
+          </Button>
         </form>
       </div>
       <form className="mb-4 flex flex-wrap items-center gap-2 text-sm">
@@ -59,7 +65,7 @@ export default async function JobsPage({
       </form>
       {jobs.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No JIS records yet. Press “New JIS” to key in the first one.
+          No JIS records yet. Press “General form” or “ESD form” to key in the first one.
         </p>
       ) : (
         <Table>

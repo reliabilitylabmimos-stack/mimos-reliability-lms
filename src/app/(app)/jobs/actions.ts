@@ -14,8 +14,10 @@ import { requireUser } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
 import { DRAWING_TYPES, IMAGE_TYPES, MAX_UPLOAD_BYTES, statFile } from "@/lib/storage";
 
-export async function createJobAction() {
+/** New JIS: "esd" = ESD form (Test Category ESD, with Appendix B); "general" = all other tests. */
+export async function createJobAction(formData: FormData) {
   const me = await requireUser("TECHNICIAN");
+  const isEsd = formData.get("form") === "esd";
   const { jobNoPattern } = await getSettings();
   let jobNo: string | null = null;
   if (jobNoPattern) {
@@ -24,9 +26,12 @@ export async function createJobAction() {
   }
   const job = await db.$transaction(async (tx) => {
     const created = await tx.job.create({
-      data: { jobNo, createdById: me.id, testInfo: { create: {} } },
+      data: { jobNo, createdById: me.id, testInfo: { create: isEsd ? { testCategory: "ESD" } : {} } },
     });
-    await writeAudit(tx, { entityType: "Job", entityId: created.id, action: "CREATE", userId: me.id, changes: [{ field: "jobNo", old: null, new: jobNo }] });
+    await writeAudit(tx, { entityType: "Job", entityId: created.id, action: "CREATE", userId: me.id, changes: [
+        { field: "jobNo", old: null, new: jobNo },
+        { field: "form", old: null, new: isEsd ? "ESD form" : "General form" },
+      ] });
     return created;
   });
   redirect(`/jobs/${job.id}`);

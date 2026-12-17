@@ -32,9 +32,10 @@ test("technician completes an ESD JIS; engineer verifies and it locks", async ({
   // ── Technician ──
   await login(page, "e2e-tech");
   await page.goto("/jobs");
-  await page.getByRole("button", { name: "New JIS" }).click();
+  await page.getByRole("button", { name: "ESD form" }).click();
   await page.waitForURL(/\/jobs\/[a-z0-9]+$/);
   const jobUrl = page.url();
+  await expect(page.getByTestId("form-type")).toHaveText("ESD form");
 
   // Step 1 – header
   await page.getByLabel("Job No.").fill(jobNo);
@@ -65,7 +66,7 @@ test("technician completes an ESD JIS; engineer verifies and it locks", async ({
   await page.getByLabel("Test END (Date / Time)").fill("2026-12-10T12:30");
   await page.getByLabel("Planned Start").fill("2026-12-10T09:00");
   await page.getByLabel("Planned End").fill("2026-12-10T17:00");
-  await page.getByLabel("Test Category").selectOption("ESD");
+  await expect(page.getByTestId("category-fixed")).toContainText("ESD");
   await next(page);
 
   // Step 4 – setup checklist: ES01 and the ESD block
@@ -82,7 +83,12 @@ test("technician completes an ESD JIS; engineer verifies and it locks", async ({
   await page.getByLabel("Program File Name").fill("ESD_PLAN_01");
   await next(page);
 
-  // Step 5 – Appendix B
+  // Step 5 – Appendix A (monitoring)
+  await expect(page.getByText("APPENDIX A : Product Information and Inspection")).toBeVisible();
+  await page.getByLabel("Monitoring and Observation :").fill("No anomaly during test");
+  await next(page);
+
+  // Step 6 – Appendix B
   await page.getByRole("button", { name: "Operating", exact: true }).click();
   await page.getByRole("button", { name: "Table Top" }).click();
   await page.getByLabel("Contact Discharge (CD) level 2").check();

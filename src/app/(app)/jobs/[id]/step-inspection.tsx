@@ -5,7 +5,7 @@ import { Alert, Button, Card } from "@/components/ui";
 import { uploadJobFile, MAX_BYTES } from "@/lib/jis/upload-client";
 import type { InspectionRowForm } from "@/lib/jis/payload";
 import { registerAttachmentAction, removeAttachmentAction, removeInspectionRowAction } from "../actions";
-import { AreaField, NumberField, SelectField, TextField, UserField } from "./fields";
+import { AreaField, NumberField, SectionTitle, SelectField, TextField, UserField } from "./fields";
 import { FileDrop } from "./file-input";
 import type { StepProps } from "./types";
 
@@ -26,31 +26,72 @@ function newRow(meId: string, today: string, no: number): InspectionRowForm {
   };
 }
 
-export function StepInspection(props: StepProps) {
-  const { form, patch, editable, engineers, meId, today, jobId } = props;
-  const [error, setError] = useState<string | null>(null);
+/** Rows on the main sheet; sample 4 onwards continue in Appendix A ("Fill-up to next page if more than 3 samples"). */
+export const MAIN_SHEET_ROWS = 3;
 
-  async function removeRow(row: InspectionRowForm) {
+function useRowRemoval(props: StepProps, setError: (e: string | null) => void) {
+  const { patch, jobId } = props;
+  return async function removeRow(row: InspectionRowForm) {
     const reason = window.prompt(`Reason for removing sample row ${row.no || ""}?`);
     if (!reason) return;
     const res = await removeInspectionRowAction(jobId, row.id, reason);
     if (!res.ok) return setError(res.error);
     patch((f) => void (f.inspectionRows = f.inspectionRows.filter((r) => r.id !== row.id)));
     props.setAttachments((a) => a.filter((x) => x.inspectionRowId !== row.id));
-  }
+  };
+}
 
+/** Step 2 – TEST SAMPLE Incoming Inspection (main sheet, up to 3 samples). */
+export function StepInspection(props: StepProps) {
+  const { form, patch, editable, meId, today } = props;
+  const [error, setError] = useState<string | null>(null);
+  const removeRow = useRowRemoval(props, setError);
+  const rows = form.inspectionRows.slice(0, MAIN_SHEET_ROWS);
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">One row per sample. Add as many rows as needed (replaces “fill-up to next page if more than 3 samples”).</p>
+      <p className="text-sm text-muted-foreground">One row per sample, up to 3 on this sheet. More than 3 samples continue in step 5 (Appendix A).</p>
       {error && <Alert tone="error">{error}</Alert>}
-      {form.inspectionRows.map((row, i) => (
+      {rows.map((row, i) => (
         <InspectionRowCard key={row.id} {...props} row={row} index={i} onRemove={() => removeRow(row)} onError={setError} />
       ))}
-      {editable && (
+      {editable && form.inspectionRows.length < MAIN_SHEET_ROWS && (
         <Button type="button" variant="outline" onClick={() => patch((f) => void f.inspectionRows.push(newRow(meId, today, f.inspectionRows.length + 1)))}>
           + Add sample row
         </Button>
       )}
+      {form.inspectionRows.length >= MAIN_SHEET_ROWS && (
+        <p className="text-sm text-muted-foreground">
+          * Fill-up to next page if more than 3 samples – add sample 4 onwards in <b>step 5 (Appendix A)</b>
+          {form.inspectionRows.length > MAIN_SHEET_ROWS && ` (${form.inspectionRows.length - MAIN_SHEET_ROWS} there now)`}.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Step 5 – APPENDIX A : Product Information and Inspection (sample 4 onwards + Monitoring and Observation). */
+export function StepAppendixA(props: StepProps) {
+  const { form, patch, editable, engineers, meId, today } = props;
+  const [error, setError] = useState<string | null>(null);
+  const removeRow = useRowRemoval(props, setError);
+  const rows = form.inspectionRows.slice(MAIN_SHEET_ROWS);
+  const mainFull = form.inspectionRows.length >= MAIN_SHEET_ROWS;
+  return (
+    <div className="space-y-4">
+      <SectionTitle>APPENDIX A : Product Information and Inspection</SectionTitle>
+      {error && <Alert tone="error">{error}</Alert>}
+      {rows.length === 0 && <p className="text-sm text-muted-foreground">No rows beyond the 3 on the main sheet.</p>}
+      {rows.map((row, i) => (
+        <InspectionRowCard key={row.id} {...props} row={row} index={i + MAIN_SHEET_ROWS} onRemove={() => removeRow(row)} onError={setError} />
+      ))}
+      {editable &&
+        (mainFull ? (
+          <Button type="button" variant="outline" onClick={() => patch((f) => void f.inspectionRows.push(newRow(meId, today, f.inspectionRows.length + 1)))}>
+            + Add row
+          </Button>
+        ) : (
+          <p className="text-sm text-muted-foreground">Fill the first 3 samples in step 2 (Incoming Inspection); rows here continue from sample 4.</p>
+        ))}
       <div className="grid gap-4 sm:grid-cols-2">
         <AreaField
           className="sm:col-span-2"
