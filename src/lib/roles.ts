@@ -11,7 +11,7 @@ export const ROLE_RANK: Record<Role, number> = {
 
 export const ROLE_LABEL: Record<Role, string> = {
   TECHNICIAN: "Technician",
-  ENGINEER: "Engineer (Verifier)",
+  ENGINEER: "Engineer",
   LAB_MANAGER: "Lab Manager",
   ADMIN: "Admin",
 };

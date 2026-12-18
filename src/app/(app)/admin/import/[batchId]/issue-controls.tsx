@@ -106,18 +106,31 @@ export function IssueGroupActions({ batchId, code }: { batchId: string; code: st
   );
 }
 
-export function BatchActions({ batchId, openCount }: { batchId: string; openCount: number }) {
+export function BatchActions({ batchId, openCount, missing }: { batchId: string; openCount: number; missing: string[] }) {
   const router = useRouter();
   const [msg, setMsg] = useState<{ tone: "error" | "success"; text: string } | null>(null);
+  const [removeMissing, setRemoveMissing] = useState(false);
   const [pending, start] = useTransition();
   return (
     <div className="mt-4 space-y-3">
+      {missing.length > 0 && (
+        <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm" data-testid="not-in-file">
+          <p>
+            <b>{missing.length} item(s) in the LMS are not in this file:</b> {missing.join(", ")}
+          </p>
+          <label className="mt-2 flex items-center gap-2">
+            <input type="checkbox" checked={removeMissing} onChange={(e) => setRemoveMissing(e.target.checked)} />
+            Remove these items from the LMS when committing (kept in history and on past JIS records; reason recorded)
+          </label>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button
           disabled={pending || openCount > 0}
           onClick={() =>
             start(async () => {
-              const res = await commitImportAction(batchId);
+              if (removeMissing && !window.confirm(`Commit and remove ${missing.length} item(s) not in this file?`)) return;
+              const res = await commitImportAction(batchId, removeMissing);
               if (res.error) setMsg({ tone: "error", text: res.error });
               else {
                 setMsg({ tone: "success", text: "Import committed." });

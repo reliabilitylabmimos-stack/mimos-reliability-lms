@@ -19,6 +19,7 @@ export const masterListRowSchema = z.object({
   name: text(),
   modelNo: text(300),
   description: text(),
+  specification: text().optional().default(null),
   calibrationDateRaw: rawCell,
   dueDateRaw: rawCell,
   intervalRaw: rawCell,

@@ -30,6 +30,7 @@ export interface MasterListRow {
   name: string | null;
   modelNo: string | null;
   description: string | null;
+  specification: string | null; // "Specification" column (2026 list); null in older files
   calibrationDateRaw: RawCell;
   dueDateRaw: RawCell;
   intervalRaw: RawCell;
@@ -57,7 +58,9 @@ const FIRST_DATA_ROW = 5;
 /** Rows read per sheet; the real data ends long before this (file is padded to row 1,048,576). */
 export const MAX_ROWS_READ = 1000;
 
-// Column order A..J
+// Required columns in this order. The 2026 list inserts an optional
+// "Specification" column (header may continue, e.g. "Specification (Dimension : W x L x H)")
+// after "Description"; columns are located by their header text.
 const EXPECTED_HEADERS = [
   "No",
   "Eqt ID",
@@ -159,24 +162,30 @@ export function parseMasterList(wb: XLSX.WorkBook): ParseResult {
       range: 0,
     });
 
-    const header = grid[HEADER_ROW - 1] ?? [];
+    const header = (grid[HEADER_ROW - 1] ?? []).map(normaliseHeader);
     const expected = EXPECTED_HEADERS.map((h) => h ?? def.nameHeader);
-    const mismatched = expected.filter((h, i) => normaliseHeader(header[i]) !== normaliseHeader(h));
-    if (mismatched.length) {
+    const specCol = header.findIndex((h) => h.startsWith("specification"));
+    // Header without the optional Specification column must match the expected order exactly.
+    const withoutSpec = specCol >= 0 ? [...header.slice(0, specCol), ...header.slice(specCol + 1)] : header;
+    const mismatched = expected.filter((h, i) => withoutSpec[i] !== normaliseHeader(h));
+    if (mismatched.length || (specCol >= 0 && specCol !== 6)) {
       fatal.push(
-        `Sheet "${sheetName}" row ${HEADER_ROW}: expected headers ${expected.map((h) => `"${h}"`).join(", ")}; ` +
-          `found ${header.slice(0, 10).map((h) => `"${normaliseHeader(h)}"`).join(", ")}`,
+        `Sheet "${sheetName}" row ${HEADER_ROW}: expected headers ${expected.map((h) => `"${h}"`).join(", ")} ` +
+          `(optionally "Specification" after "Description"); found ${header.slice(0, 11).map((h) => `"${h}"`).join(", ")}`,
       );
       continue;
     }
+    const width = specCol >= 0 ? 11 : 10;
 
     let lastParentKey: string | null = null;
     for (let r = FIRST_DATA_ROW; r <= grid.length; r++) {
-      const cells = (grid[r - 1] ?? []).slice(0, 10);
+      const cells = (grid[r - 1] ?? []).slice(0, width);
       const blank = cells.length === 0 || cells.every((c) => clean(c) === null);
       if (blank) break; // first fully blank row ends the list
 
-      const [no, eqtId, manufacturer, name, model, description, calDate, dueDate, interval, remarks] = cells;
+      const spec = specCol >= 0 ? cells[specCol] : null;
+      const rest = specCol >= 0 ? [...cells.slice(0, specCol), ...cells.slice(specCol + 1)] : cells;
+      const [no, eqtId, manufacturer, name, model, description, calDate, dueDate, interval, remarks] = rest;
       const eqtIdRaw = clean(eqtId);
       const trimmedId = eqtIdRaw?.trim() || null;
       const noText = clean(no)?.trim() ?? null;
@@ -205,6 +214,7 @@ export function parseMasterList(wb: XLSX.WorkBook): ParseResult {
         name: cleanText(name),
         modelNo: modelText,
         description: cleanText(description),
+        specification: cleanText(spec),
         calibrationDateRaw: rawCell(calDate),
         dueDateRaw: rawCell(dueDate),
         intervalRaw: rawCell(interval),

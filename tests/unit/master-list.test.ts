@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseIsoScope, parseMasterList, parseStatus, readWorkbook } from "@/lib/master-list/parse";
+import { importedItemsNotInFile } from "@/lib/master-list/match";
 import { checkQuality, type QualityIssue } from "@/lib/master-list/quality";
 import { findMasterListFile } from "./helpers";
 
@@ -93,5 +94,31 @@ describe.skipIf(!file)("real REL-L4-08 master list", () => {
 
   it("does not flag correctly calculated due dates", () => {
     for (const id of ["CL01", "ES01", "GM01", "BR01", "UT01"]) expect(has("DUE_DATE_MISMATCH", id), id).toBe(false);
+  });
+});
+
+const file2026 = findMasterListFile("2026");
+
+describe.skipIf(!file2026 || !file)("REL-L4-08 master list 2026 (with Specification column)", () => {
+  const { rows, fatal } = parseMasterList(readWorkbook(fs.readFileSync(file2026!)));
+  const old = parseMasterList(readWorkbook(fs.readFileSync(file!))).rows;
+
+  it("reads the new layout: Specification after Description, other columns unchanged", () => {
+    expect(fatal).toEqual([]);
+    expect(rows.filter((r) => r.type === "EQUIPMENT")).toHaveLength(28);
+    expect(rows.filter((r) => r.type === "TOOL")).toHaveLength(44);
+    const cl01 = rows.find((r) => r.eqtId === "CL01")!;
+    expect(cl01.specification).toMatch(/^Temp : -70°C to 180°C/);
+    expect(cl01.modelNo).toBe(old.find((r) => r.eqtId === "CL01")!.modelNo);
+    expect(rows.find((r) => r.eqtId === "CL02")!.dueDate).toBe("2027-12-15");
+  });
+
+  it("lists previously imported items missing from the file (never hand-added ones)", () => {
+    const existing = [
+      ...old.map((r, i) => ({ id: `e${i}`, eqtId: r.eqtId, importKey: r.importKey, sourceSheet: r.sheet, deletedAt: null })),
+      { id: "manual", eqtId: "NEW01", importKey: "NEW01", sourceSheet: null, deletedAt: null },
+    ];
+    const missing = importedItemsNotInFile(existing, rows).map((e) => e.eqtId ?? e.importKey);
+    expect(missing.sort()).toEqual(["ES02", "HL01", "HL02", "UT01", "UT01/2525-802", "UT01/2525-805"].sort());
   });
 });

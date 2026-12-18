@@ -92,4 +92,21 @@ test("General form: Appendix A step, no Appendix B, ESD not selectable; rows 4+ 
   await page.getByLabel("Monitoring and Observation :").fill("Observed OK");
   await page.getByRole("button", { name: "Save now" }).click();
   await expect(page.getByTestId("save-state")).toContainText("Saved");
+
+  // Step 1: Dimension mm/m and Weight g/kg units (defaults mm and kg)
+  await steps.getByRole("button", { name: "1. Job header" }).click();
+  await expect(page.getByLabel("Dimension unit")).toHaveValue("mm");
+  await expect(page.getByLabel("Weight unit")).toHaveValue("kg");
+  await page.getByLabel("Dimension", { exact: true }).fill("1.2 x 0.8 x 0.5");
+  await page.getByLabel("Dimension unit").selectOption("m");
+  await page.getByLabel("Weight", { exact: true }).fill("750");
+  await page.getByLabel("Weight unit").selectOption("g");
+  await page.getByRole("button", { name: "Save now" }).click();
+  await expect(page.getByTestId("save-state")).toContainText("Saved");
+  await page.reload();
+  await expect(page.getByLabel("Dimension unit")).toHaveValue("m");
+  await expect(page.getByLabel("Weight unit")).toHaveValue("g");
+  await page.goto(page.url() + "/print");
+  await expect(page.getByText("Dimension (m) / Weight (g)")).toBeVisible();
+  await expect(page.getByText("1.2 x 0.8 x 0.5 / 750")).toBeVisible();
 });

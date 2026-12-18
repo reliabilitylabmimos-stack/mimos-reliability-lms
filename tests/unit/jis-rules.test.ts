@@ -62,7 +62,9 @@ const ready: JobForChecks = {
 describe("workflow", () => {
   it("only Engineer+ can verify", () => {
     expect(allowedTransitions("TEST_COMPLETED", "TECHNICIAN", null).map((t) => t.to)).not.toContain("VERIFIED");
-    expect(allowedTransitions("TEST_COMPLETED", "ENGINEER", null).map((t) => t.to)).toContain("VERIFIED");
+    expect(allowedTransitions("TEST_COMPLETED", "ENGINEER", null).map((t) => t.to)).not.toContain("VERIFIED");
+    expect(allowedTransitions("TEST_COMPLETED", "LAB_MANAGER", null).map((t) => t.to)).toContain("VERIFIED");
+    expect(allowedTransitions("TEST_COMPLETED", "ADMIN", null).map((t) => t.to)).toContain("VERIFIED");
   });
   it("verified records cannot be edited and offer no further edits except close", () => {
     expect(canEditJob({ status: "VERIFIED", lockedAt: new Date(), createdById: "u1", assignedTechnicianId: null }, { id: "u1", role: "ADMIN" })).toBe(false);

@@ -119,6 +119,7 @@ export default async function EquipmentDetailPage({
           <Item k="Manufacturer" v={eq.manufacturer} />
           <Item k="Equipment / Tool" v={eq.name} />
           <Item k="Model No." v={eq.modelNo} />
+          <Item k="Specification" v={eq.specification} />
           <Item
             k="Calibration date"
             v={formatDbDate(eq.calibrationDate) || "No calibration date"}

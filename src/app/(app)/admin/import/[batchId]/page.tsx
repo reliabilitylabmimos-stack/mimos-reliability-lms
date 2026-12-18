@@ -6,6 +6,7 @@ import { calibrationStatus } from "@/lib/calibration/status";
 import { formatDateTime, formatIsoDate, todayMyt } from "@/lib/dates";
 import { db } from "@/lib/db";
 import type { MasterListRow } from "@/lib/master-list/parse";
+import { importedItemsNotInFile } from "@/lib/master-list/match";
 import { ISSUE_TITLE, type IssueCode } from "@/lib/master-list/quality";
 import { requireUser } from "@/lib/session";
 import { BatchActions, IssueGroupActions, IssueRow } from "./issue-controls";
@@ -25,12 +26,17 @@ export default async function ImportBatchPage({ params }: { params: Promise<{ ba
   if (!batch) notFound();
 
   const rows = batch.parsedRows as unknown as MasterListRow[];
-  const summary = (batch.summary ?? {}) as { equipment?: number; tools?: number; subComponents?: number; commit?: { created: string[]; updated: string[]; unchanged: number; notInFile: string[] } };
+  const summary = (batch.summary ?? {}) as { equipment?: number; tools?: number; subComponents?: number; commit?: { created: string[]; updated: string[]; unchanged: number; notInFile: string[]; removed?: string[] } };
   const openCount = batch.issues.filter((i) => i.resolution === "OPEN").length;
   const groups = new Map<string, typeof batch.issues>();
   for (const i of batch.issues) groups.set(i.code, [...(groups.get(i.code) ?? []), i]);
   const today = todayMyt();
   const editable = batch.status === "PREVIEW";
+  const missing = editable
+    ? importedItemsNotInFile(await db.equipment.findMany({ select: { id: true, eqtId: true, importKey: true, sourceSheet: true, deletedAt: true } }), rows).map(
+        (e) => e.eqtId ?? e.importKey,
+      )
+    : [];
 
   return (
     <div className="space-y-6">
@@ -49,10 +55,11 @@ export default async function ImportBatchPage({ params }: { params: Promise<{ ba
           <Alert tone="success" className="mt-3">
             Committed {formatDateTime(batch.committedAt)}: {summary.commit.created.length} created, {summary.commit.updated.length} updated,{" "}
             {summary.commit.unchanged} unchanged.
+            {(summary.commit.removed?.length ?? 0) > 0 && <> Removed (not in this file): {summary.commit.removed!.join(", ")}.</>}
             {summary.commit.notInFile.length > 0 && <> In the LMS but not in this file (left unchanged): {summary.commit.notInFile.join(", ")}.</>}
           </Alert>
         )}
-        {editable && <BatchActions batchId={batch.id} openCount={openCount} />}
+        {editable && <BatchActions batchId={batch.id} openCount={openCount} missing={missing} />}
       </Card>
 
       <Card>

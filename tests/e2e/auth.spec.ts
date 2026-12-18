@@ -74,3 +74,19 @@ test("equipment list shows calibration status badges (tablet layout too)", async
   await expect(page.getByText("Overdue").first()).toBeVisible();
 });
 
+
+test("signing out sticks even while the page is still loading in the background", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "runs once");
+  for (const username of ["e2e-tech", "e2e-eng", "e2e-tech"]) {
+    await page.goto("/login");
+    await page.getByLabel("Username").fill(username);
+    await page.getByLabel("Password").fill("TempPass123x");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+    await page.goto("/jobs"); // starts background prefetches and the bell poll
+    await page.goto("/logout"); // immediately, while those may still be in flight
+    await expect(page).toHaveURL(/\/login/);
+    await page.goto("/login");
+    await expect(page.getByLabel("Username")).toBeVisible();
+  }
+});

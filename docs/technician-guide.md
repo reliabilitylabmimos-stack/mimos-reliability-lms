@@ -15,7 +15,7 @@
    Answer the Y/N checks for your test category.
 6. **Step 5 – Appendix B (ESD only):** levels, test-point counts, results. Upload the CD and AD drawings (photo, PNG/JPG or PDF), then **tap the drawing to place pins** (CD1, CD2…; drag to move). Fill a row per pin. The number of pins must equal "No. of Test Point" – a red message tells you if not.
 7. Move the job along with the buttons at the top: **Mark Registered → Sample Received → In Test → Submit (Test Completed)**. If something is missing, the LMS lists it.
-8. An **Engineer verifies** the JIS – it is then locked. Need a change? Ask the Lab Manager to unlock it (a reason is recorded).
+8. A **Lab Manager or Admin verifies** the JIS – it is then locked. Need a change? Ask the Lab Manager to unlock it (a reason is recorded).
 9. **Print / Export PDF** gives the REL-F4-04 layout with appendices (choose "Save as PDF").
 
 ## Other pages

@@ -50,8 +50,9 @@ export function allowedTransitions(status: JobStatus, role: Role, statusBeforeHo
   const out: TransitionOption[] = [];
   const next = FORWARD[status];
   if (next) {
-    const engineerOnly = next === "VERIFIED" || next === "CLOSED";
-    if (!engineerOnly || hasRole(role, "ENGINEER"))
+    // Verifying (and locking) a JIS is for Lab Managers and Admins only; closing needs an Engineer or above.
+    const minRole = next === "VERIFIED" ? "LAB_MANAGER" : next === "CLOSED" ? "ENGINEER" : null;
+    if (!minRole || hasRole(role, minRole))
       out.push({
         to: next,
         label: next === "TEST_COMPLETED" ? "Submit (Test Completed)" : next === "VERIFIED" ? "Verify and lock" : `Mark ${STATUS_LABEL[next]}`,

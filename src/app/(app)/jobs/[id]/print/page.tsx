@@ -227,7 +227,9 @@ export default async function PrintJobPage({ params }: { params: Promise<{ id: s
             <tr>
               <td className={head}>Quantity</td>
               <td className={cell}>{job.quantity}</td>
-              <td className={head}>Dimension (mm) / Weight (kg)</td>
+              <td className={head}>
+                Dimension ({job.dimensionUnit}) / Weight ({job.weightUnit})
+              </td>
               <td className={cell}>
                 {job.dimensionMm} / {job.weightKg?.toString()}
               </td>

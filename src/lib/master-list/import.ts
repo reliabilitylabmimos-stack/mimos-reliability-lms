@@ -7,6 +7,7 @@ import { dbDateToIso, isoToDbDate, todayMyt } from "@/lib/dates";
 import { db } from "@/lib/db";
 import type { MasterListRow } from "./parse";
 import { checkQuality } from "./quality";
+import { importedItemsNotInFile, legacyKeys } from "./match";
 import { masterListUploadSchema } from "./schema";
 
 export async function createImportBatch(input: unknown, userId: string) {
@@ -51,24 +52,17 @@ export function defaultAvailability(row: Pick<MasterListRow, "type" | "descripti
   return "WORKING_DAYS_8H";
 }
 
-function legacyKeys(row: MasterListRow): string[] {
-  // Keys an item had before it got an Eqt ID, so adding an ID later updates instead of duplicating.
-  const prefix = row.type === "EQUIPMENT" ? "EQT" : "TOOL";
-  const keys = [`${prefix}:${row.modelNo ?? `row${row.row}`}`];
-  if (row.parentImportKey) keys.push(`${row.parentImportKey}/${row.modelNo ?? `row${row.row}`}`);
-  return keys;
-}
-
 export interface CommitSummary {
   created: string[];
   updated: string[];
   unchanged: number;
   notInFile: string[];
+  removed?: string[];
 }
 
 export class ImportBlockedError extends Error {}
 
-export async function commitImportBatch(batchId: string, userId: string): Promise<CommitSummary> {
+export async function commitImportBatch(batchId: string, userId: string, opts: { removeMissing?: boolean } = {}): Promise<CommitSummary> {
   return db.$transaction(
     async (tx) => {
       const batch = await tx.importBatch.findUniqueOrThrow({ where: { id: batchId }, include: { issues: true } });
@@ -112,6 +106,7 @@ export async function commitImportBatch(batchId: string, userId: string): Promis
           name: row.name,
           modelNo: row.modelNo,
           description: row.description,
+          specification: row.specification ?? null,
           calibrationDate: isoToDbDate(row.calibrationDate),
           dueDate: isoToDbDate(row.dueDate),
           intervalYears: row.intervalYears,
@@ -192,6 +187,17 @@ export async function commitImportBatch(batchId: string, userId: string): Promis
           });
       }
 
+      if (opts.removeMissing) {
+        // Soft delete with reason (ISO 17025: no hard deletes); history and past JIS records are kept.
+        summary.removed = [];
+        for (const e of importedItemsNotInFile(existing, rows).filter((x) => !seen.has(x.id))) {
+          const reason = `Not in master list ${batch.filename}`;
+          await tx.equipment.update({ where: { id: e.id }, data: { deletedAt: new Date(), deleteReason: reason } });
+          await writeAudit(tx, { entityType: "Equipment", entityId: e.id, action: "SOFT_DELETE", userId, changes: [{ field: "deletedAt", old: null, new: "removed" }], reason });
+          seen.add(e.id);
+          summary.removed.push(e.eqtId ?? e.importKey);
+        }
+      }
       summary.notInFile = existing.filter((e) => !seen.has(e.id) && !e.deletedAt).map((e) => e.eqtId ?? e.importKey);
 
       await tx.importBatch.update({

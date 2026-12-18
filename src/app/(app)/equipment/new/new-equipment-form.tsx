@@ -21,6 +21,7 @@ const EMPTY = {
   manufacturer: "",
   modelNo: "",
   description: "",
+  specification: "",
   intervalYears: "",
   isoScope: "NOT_STATED" as IsoScope,
   status: "ACTIVE" as EquipmentStatus,
@@ -117,6 +118,18 @@ export function NewEquipmentForm({ parents }: { parents: Parent[] }) {
             rows={3}
             value={f.description}
             onChange={(e) => set("description", e.target.value)}
+          />,
+        )}
+      </div>
+      <div className="sm:col-span-2">
+        {field(
+          "specification",
+          "Specification",
+          <Textarea
+            id="ne-specification"
+            rows={3}
+            value={f.specification}
+            onChange={(e) => set("specification", e.target.value)}
           />,
         )}
       </div>

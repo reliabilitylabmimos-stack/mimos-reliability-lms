@@ -89,10 +89,10 @@ export async function acknowledgeAllAction(batchId: string, code: string, note: 
   return {};
 }
 
-export async function commitImportAction(batchId: string): Promise<{ error?: string; summary?: CommitSummary }> {
+export async function commitImportAction(batchId: string, removeMissing = false): Promise<{ error?: string; summary?: CommitSummary }> {
   const me = await requireUser("ADMIN");
   try {
-    const summary = await commitImportBatch(batchId, me.id);
+    const summary = await commitImportBatch(batchId, me.id, { removeMissing: removeMissing === true });
     revalidatePath(`/admin/import/${batchId}`);
     revalidatePath("/equipment");
     return { summary };

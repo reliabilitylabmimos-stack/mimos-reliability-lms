@@ -77,7 +77,10 @@ export default async function EquipmentPage() {
                           {i.eqtId ?? <Badge tone="red">no Eqt ID</Badge>}
                         </Link>
                       </Td>
-                      <Td className="whitespace-pre-line">{i.description}</Td>
+                      <Td className="whitespace-pre-line">
+                        {i.description}
+                        {i.specification && <div className="mt-1 text-xs text-muted-foreground">{i.specification}</div>}
+                      </Td>
                       <Td>
                         {i.manufacturer}
                         <div className="text-muted-foreground">{i.modelNo}</div>

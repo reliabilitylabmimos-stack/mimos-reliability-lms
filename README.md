@@ -170,8 +170,8 @@ To restore production for real, contact whoever maintains the system; the same `
 | Who | Where |
 |---|---|
 | Technicians | **JIS** (new sheet, tablet friendly), **Schedule**, **Equipment**, **Dashboard** |
-| Engineers | + **Verify and lock** a JIS |
-| Lab Managers | + unlock a verified JIS (with reason), drag jobs on the schedule, record calibrations, equipment status/owner/availability, public holidays, user roles |
+| Engineers | + edit any JIS, cancel jobs, close a verified JIS |
+| Lab Managers | + **verify and lock** a JIS, unlock a verified JIS (with reason), drag jobs on the schedule, record calibrations, equipment status/owner/availability, public holidays, user roles |
 | Admins | + users, master-list import, notification settings, Outbox, settings, demo data |
 
 Demo data: **Settings → Demo data** creates 12 sample jobs (DEMO-01…12) to try the schedule and dashboard; **Delete all demo data** removes them permanently. Real jobs are never touched.

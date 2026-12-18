@@ -144,14 +144,21 @@ test("technician completes an ESD JIS; engineer verifies and it locks", async ({
   await expect(page.getByRole("button", { name: "Verify and lock" })).toHaveCount(0);
   await page.goto("/logout");
 
-  // ── Engineer verifies ──
+  // ── An Engineer cannot verify ──
   await login(page, "e2e-eng");
+  await page.goto(jobUrl);
+  await expect(page.getByTestId("job-status")).toHaveText("Test Completed");
+  await expect(page.getByRole("button", { name: "Verify and lock" })).toHaveCount(0);
+  await page.goto("/logout");
+
+  // ── Lab Manager verifies ──
+  await login(page, "e2e-lm");
   await page.goto(jobUrl);
   await page.getByRole("button", { name: "Verify and lock" }).click();
   await expect(page.getByTestId("job-status")).toHaveText("Verified", { timeout: 15_000 });
   await expect(page.getByText("🔒 Locked")).toBeVisible();
   await expect(page.getByLabel("Job No.")).toBeDisabled();
-  await expect(page.getByText(/Verified by e2e-eng/)).toBeVisible();
+  await expect(page.getByText(/Verified by e2e-lm/)).toBeVisible();
 
   // Printable JIS reproduces the form with the annotated drawings
   await page.goto(`${jobUrl}/print`);
