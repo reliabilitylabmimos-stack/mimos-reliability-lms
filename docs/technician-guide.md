@@ -6,7 +6,7 @@
 
 1. **JIS → New JIS.** The form saves itself every 30 seconds and whenever you change step ("Saved" at the top).
 2. **Step 1 – Job header:** Job No., PO No., Client ID, Submission Date, product, quantity, dimension / weight.
-3. **Step 2 – Incoming Inspection:** **+ Add sample row** for each unit. **Take photo** opens the tablet camera; **Choose file** picks a picture. Fill Monitoring and Observation.
+3. **Step 2 – Incoming Inspection:** enter the **Lab Condition** (Temp, Humidity, Atm Press) once, then fill the sample rows – one row is added for each unit in **Quantity** (step 1). **Take photo** opens the tablet camera; **Choose file** picks a picture. Monitoring and Observation is in **step 5 – Monitoring**.
 4. **Step 3 – Test Information:** test name, method, parameter, special instruction, **Test START / END** (actual). The blue box (Planned Start/End, Technician, Test Category) is for the schedule.
 5. **Step 4 – Test Setup Checklist:** search and **Add** each Equipment ID. Calibration dates fill in by themselves.
    - **Red label instead of an Add button** (e.g. calibration overdue, under maintenance) = you cannot use that item.

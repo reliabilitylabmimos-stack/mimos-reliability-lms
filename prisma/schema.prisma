@@ -152,6 +152,7 @@ model User {
   jobsCreated          Job[]                @relation("JobCreatedBy")
   inspectionRows       InspectionRow[]      @relation("InspectionPerformedBy")
   inspectionVerified   Job[]                @relation("InspectionVerifiedBy")
+  monitoringPerformed  Job[]                @relation("MonitoringPerformedBy")
   jobsVerified         Job[]                @relation("JobVerifiedBy")
   testAssigned         TestInfo[]           @relation("AssignedTechnician")
   setupPerformed       TestInfo[]           @relation("SetupPerformedBy")
@@ -183,11 +184,18 @@ model Job {
   weightKg           Decimal?  @db.Decimal(12, 3) // value in weightUnit (column name kept from Rev D)
   weightUnit         String    @default("kg") // "g" | "kg"
 
+  // Step 2 — Lab Condition, entered once for the job (before the sample rows)
+  labTempC       Decimal? @db.Decimal(6, 2)
+  labHumidityRh  Decimal? @db.Decimal(6, 2)
+  labAtmPressKpa Decimal? @db.Decimal(8, 2)
+
   status    JobStatus @default(DRAFT)
   isDemo    Boolean   @default(false)
 
-  // Step 2 — Monitoring and Observation, Verified By, Date (Appendix A)
-  monitoringObservation  String?
+  // Step 5 — Monitoring: Monitoring and Observation, Perform By, Verified By, Date
+  monitoringObservation   String?
+  monitoringPerformedById String?
+  monitoringPerformedBy   User?     @relation("MonitoringPerformedBy", fields: [monitoringPerformedById], references: [id])
   inspectionVerifiedById String?
   inspectionVerifiedBy   User?     @relation("InspectionVerifiedBy", fields: [inspectionVerifiedById], references: [id])
   inspectionVerifiedDate DateTime? @db.Date
@@ -229,6 +237,7 @@ model InspectionRow {
   no                 String?
   clientUnitId       String?
   testUnitId         String?
+  // Per-row Lab Condition: used before it moved to the job (Job.labTempC …); kept for old records
   labTempC           Decimal?  @db.Decimal(6, 2)
   labHumidityRh      Decimal?  @db.Decimal(6, 2)
   labAtmPressKpa     Decimal?  @db.Decimal(8, 2) // Rev E: Lab Condition – Atm Press (kPa)

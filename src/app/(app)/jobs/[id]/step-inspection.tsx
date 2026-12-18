@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, Button, Card } from "@/components/ui";
 import { uploadJobFile, MAX_BYTES } from "@/lib/jis/upload-client";
 import type { InspectionRowForm } from "@/lib/jis/payload";
 import { registerAttachmentAction, removeAttachmentAction, removeInspectionRowAction } from "../actions";
+import { MAX_SAMPLE_ROWS, rowsForQuantity, targetRowCount } from "@/lib/jis/sample-rows";
 import { AreaField, NumberField, SectionTitle, SelectField, TextField, UserField } from "./fields";
 import { FileDrop } from "./file-input";
 import type { StepProps } from "./types";
@@ -27,9 +28,6 @@ function newRow(meId: string, today: string, no: number): InspectionRowForm {
   };
 }
 
-/** Rows on the main sheet; sample 4 onwards continue in Appendix A ("Fill-up to next page if more than 3 samples"). */
-export const MAIN_SHEET_ROWS = 3;
-
 function useRowRemoval(props: StepProps, setError: (e: string | null) => void) {
   const { patch, jobId } = props;
   return async function removeRow(row: InspectionRowForm) {
@@ -42,65 +40,77 @@ function useRowRemoval(props: StepProps, setError: (e: string | null) => void) {
   };
 }
 
-/** Step 2 – TEST SAMPLE Incoming Inspection (main sheet, up to 3 samples). */
+/** Step 2 – TEST SAMPLE Incoming Inspection: Lab Condition once, then one row per sample (rows follow Quantity). */
 export function StepInspection(props: StepProps) {
-  const { form, patch, editable, meId, today } = props;
+  const { form, patch, editable, meId, today, attachments } = props;
   const [error, setError] = useState<string | null>(null);
   const removeRow = useRowRemoval(props, setError);
-  const rows = form.inspectionRows.slice(0, MAIN_SHEET_ROWS);
+  const quantity = form.header.quantity;
+  const target = targetRowCount(quantity);
+
+  // Add a row for each unit in Quantity; drop blank rows at the end when Quantity goes down.
+  useEffect(() => {
+    if (!editable) return;
+    const next = rowsForQuantity(
+      form.inspectionRows,
+      quantity,
+      (id) => attachments.some((a) => a.inspectionRowId === id),
+      (no) => newRow(meId, today, no),
+    );
+    if (next) patch((f) => void (f.inspectionRows = next));
+  }, [editable, form.inspectionRows, quantity, attachments, meId, today, patch]);
+
+  const lab = form.labCondition;
+  const setLab = (k: keyof typeof lab) => (v: string) => patch((f) => void (f.labCondition[k] = v));
+  const extra = form.inspectionRows.length - target;
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">One row per sample, up to 3 on this sheet. More than 3 samples continue in step 5 (Appendix A).</p>
+      <Card className="p-4">
+        <SectionTitle>Lab Condition</SectionTitle>
+        <p className="mb-3 text-sm text-muted-foreground">Enter once for this job, before the sample rows.</p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <NumberField label="Lab Condition Temp (°C)" value={lab.tempC} onChange={setLab("tempC")} />
+          <NumberField label="Lab Condition Humidity (%RH)" value={lab.humidityRh} onChange={setLab("humidityRh")} />
+          <NumberField label="Lab Condition Atm Press (kPa)" value={lab.atmPressKpa} onChange={setLab("atmPressKpa")} />
+        </div>
+      </Card>
       {error && <Alert tone="error">{error}</Alert>}
-      {rows.map((row, i) => (
-        <InspectionRowCard key={row.id} {...props} row={row} index={i} onRemove={() => removeRow(row)} onError={setError} />
-      ))}
-      {editable && form.inspectionRows.length < MAIN_SHEET_ROWS && (
-        <Button type="button" variant="outline" onClick={() => patch((f) => void f.inspectionRows.push(newRow(meId, today, f.inspectionRows.length + 1)))}>
-          + Add sample row
-        </Button>
-      )}
-      {form.inspectionRows.length >= MAIN_SHEET_ROWS && (
-        <p className="text-sm text-muted-foreground">
-          * Fill-up to next page if more than 3 samples – add sample 4 onwards in <b>step 5 (Appendix A)</b>
-          {form.inspectionRows.length > MAIN_SHEET_ROWS && ` (${form.inspectionRows.length - MAIN_SHEET_ROWS} there now)`}.
+      {target === 0 ? (
+        <p className="text-sm text-muted-foreground" data-testid="rows-hint">
+          Enter <b>Quantity</b> in step 1 (Job header): one sample row is added for each unit.
+        </p>
+      ) : (
+        <p className="text-sm text-muted-foreground" data-testid="rows-hint">
+          {target} sample row{target === 1 ? "" : "s"} from Quantity {quantity}.
+          {Number.parseInt(quantity, 10) > MAX_SAMPLE_ROWS && ` Rows are limited to ${MAX_SAMPLE_ROWS} on screen.`}
         </p>
       )}
+      {extra > 0 && (
+        <Alert tone="warning">
+          {extra} row{extra === 1 ? " has" : "s have"} more than Quantity and already contain entries. Remove {extra === 1 ? "it" : "them"} (a reason is recorded), or increase Quantity.
+        </Alert>
+      )}
+      {form.inspectionRows.map((row, i) => (
+        <InspectionRowCard key={row.id} {...props} row={row} index={i} canRemove={i >= target} onRemove={() => removeRow(row)} onError={setError} />
+      ))}
     </div>
   );
 }
 
-/** Step 5 – APPENDIX A : Product Information and Inspection (sample 4 onwards + Monitoring and Observation). */
-export function StepAppendixA(props: StepProps) {
-  const { form, patch, editable, engineers, meId, today } = props;
-  const [error, setError] = useState<string | null>(null);
-  const removeRow = useRowRemoval(props, setError);
-  const rows = form.inspectionRows.slice(MAIN_SHEET_ROWS);
-  const mainFull = form.inspectionRows.length >= MAIN_SHEET_ROWS;
+/** Step 5 – Monitoring: Monitoring and Observation, Perform By, Verified By, Date (all samples are in step 2). */
+export function StepMonitoring({ form, patch, users, engineers }: StepProps) {
   return (
     <div className="space-y-4">
-      <SectionTitle>APPENDIX A : Product Information and Inspection</SectionTitle>
-      {error && <Alert tone="error">{error}</Alert>}
-      {rows.length === 0 && <p className="text-sm text-muted-foreground">No rows beyond the 3 on the main sheet.</p>}
-      {rows.map((row, i) => (
-        <InspectionRowCard key={row.id} {...props} row={row} index={i + MAIN_SHEET_ROWS} onRemove={() => removeRow(row)} onError={setError} />
-      ))}
-      {editable &&
-        (mainFull ? (
-          <Button type="button" variant="outline" onClick={() => patch((f) => void f.inspectionRows.push(newRow(meId, today, f.inspectionRows.length + 1)))}>
-            + Add row
-          </Button>
-        ) : (
-          <p className="text-sm text-muted-foreground">Fill the first 3 samples in step 2 (Incoming Inspection); rows here continue from sample 4.</p>
-        ))}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <SectionTitle>Monitoring</SectionTitle>
+      <div className="grid gap-4 sm:grid-cols-3">
         <AreaField
-          className="sm:col-span-2"
-          rows={5}
+          className="sm:col-span-3"
+          rows={8}
           label="Monitoring and Observation :"
           value={form.monitoringObservation}
           onChange={(v) => patch((f) => void (f.monitoringObservation = v))}
         />
+        <UserField label="Perform By :" value={form.monitoringPerformedById} users={users} onChange={(v) => patch((f) => void (f.monitoringPerformedById = v))} />
         <UserField label="Verified By :" value={form.inspectionVerifiedById} users={engineers} onChange={(v) => patch((f) => void (f.inspectionVerifiedById = v))} />
         <TextField label="Date :" type="date" value={form.inspectionVerifiedDate} onChange={(v) => patch((f) => void (f.inspectionVerifiedDate = v || null))} />
       </div>
@@ -108,7 +118,7 @@ export function StepAppendixA(props: StepProps) {
   );
 }
 
-function InspectionRowCard(props: StepProps & { row: InspectionRowForm; index: number; onRemove: () => void; onError: (e: string | null) => void }) {
+function InspectionRowCard(props: StepProps & { row: InspectionRowForm; index: number; canRemove: boolean; onRemove: () => void; onError: (e: string | null) => void }) {
   const { row, index, patch, editable, users, attachments, setAttachments, jobId, storageMode, saveNow, onError } = props;
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof InspectionRowForm>(k: K) => (v: InspectionRowForm[K]) =>
@@ -151,7 +161,7 @@ function InspectionRowCard(props: StepProps & { row: InspectionRowForm; index: n
     <Card className="p-4" data-testid={`inspection-row-${index}`}>
       <div className="mb-3 flex items-center justify-between">
         <h3 className="font-semibold">Sample row {index + 1}</h3>
-        {editable && (
+        {editable && props.canRemove && (
           <Button type="button" size="sm" variant="ghost" onClick={props.onRemove}>
             Remove row
           </Button>
@@ -163,9 +173,6 @@ function InspectionRowCard(props: StepProps & { row: InspectionRowForm; index: n
         <TextField label="No" value={row.no} onChange={set("no")} />
         <TextField label="Client Unit ID" value={row.clientUnitId} onChange={set("clientUnitId")} />
         <TextField label="Test Unit ID" value={row.testUnitId} onChange={set("testUnitId")} />
-        <NumberField label="Lab Condition Temp (°C)" value={row.labTempC} onChange={set("labTempC")} />
-        <NumberField label="Lab Condition Humidity (%RH)" value={row.labHumidityRh} onChange={set("labHumidityRh")} />
-        <NumberField label="Lab Condition Atm Press (kPa)" value={row.labAtmPressKpa} onChange={set("labAtmPressKpa")} />
         <SelectField
           label="Picture Taken"
           value={row.pictureTaken === null ? null : row.pictureTaken ? "Y" : "N"}

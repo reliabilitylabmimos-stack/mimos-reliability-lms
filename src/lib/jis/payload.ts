@@ -64,8 +64,12 @@ export const jobFormSchema = z.object({
     weightKg: numText(),
     weightUnit: z.enum(["g", "kg"]).default("kg"),
   }),
+  labCondition: z
+    .object({ tempC: numText(), humidityRh: numText(), atmPressKpa: numText() })
+    .default({ tempC: "", humidityRh: "", atmPressKpa: "" }),
   inspectionRows: z.array(inspectionRowSchema).max(500),
   monitoringObservation: str(10000),
+  monitoringPerformedById: optStr(40).default(null),
   inspectionVerifiedById: optStr(40),
   inspectionVerifiedDate: isoDate,
   testInfo: z.object({

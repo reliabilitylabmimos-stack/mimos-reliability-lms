@@ -46,14 +46,14 @@ test("technician completes an ESD JIS; engineer verifies and it locks", async ({
   await page.getByLabel("Quantity").fill("2");
   await next(page);
 
-  // Step 2 – incoming inspection with a photo
-  await page.getByRole("button", { name: "+ Add sample row" }).click();
+  // Step 2 – Lab Condition once, then the sample rows (2 from Quantity), one with a photo
+  await page.getByLabel("Lab Condition Temp (°C)").fill("23.5");
+  await page.getByLabel("Lab Condition Humidity (%RH)").fill("55");
+  await page.getByLabel("Lab Condition Atm Press (kPa)").fill("101.3");
+  await expect(page.getByTestId(/^inspection-row-/)).toHaveCount(2);
   const row = page.getByTestId("inspection-row-0");
   await row.getByLabel("Client Unit ID").fill("SN-001");
   await row.getByLabel("Test Unit ID").fill("TU-1");
-  await row.getByLabel("Lab Condition Temp (°C)").fill("23.5");
-  await row.getByLabel("Lab Condition Humidity (%RH)").fill("55");
-  await row.getByLabel("Lab Condition Atm Press (kPa)").fill("101.3");
   await row.getByLabel("Inspection Result Visual").fill("No damage");
   await row.getByLabel("Inspection Result Functional").fill("Pass");
   await row.getByTestId("file-input").setInputFiles({ name: "sample.png", mimeType: "image/png", buffer: await makePng(page, "Sample photo") });
@@ -84,8 +84,9 @@ test("technician completes an ESD JIS; engineer verifies and it locks", async ({
   await page.getByLabel("Program File Name").fill("ESD_PLAN_01");
   await next(page);
 
-  // Step 5 – Appendix A (monitoring)
-  await expect(page.getByText("APPENDIX A : Product Information and Inspection")).toBeVisible();
+  // Step 5 – Monitoring (Perform By / Verified By / Date are here, not on the setup checklist)
+  await expect(page.getByLabel("Perform By :")).toBeVisible();
+  await expect(page.getByLabel("Verified By :")).toBeVisible();
   await page.getByLabel("Monitoring and Observation :").fill("No anomaly during test");
   await next(page);
 
@@ -168,8 +169,8 @@ test("technician completes an ESD JIS; engineer verifies and it locks", async ({
   await expect(page.getByText("AD1", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("cell", { name: "Power button" })).toBeVisible();
   // Rev E fields
-  await expect(page.getByRole("columnheader", { name: "Atm Press (kPa)" }).first()).toBeVisible();
-  await expect(page.getByRole("cell", { name: "101.3", exact: true })).toBeVisible();
+  await expect(page.getByTestId("print-lab-condition")).toContainText("Temp 23.5 °C · Humidity 55 %RH · Atm Press 101.3 kPa");
+  await expect(page.getByText("MONITORING", { exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Table Top / Grounded" })).toBeVisible();
 });
 

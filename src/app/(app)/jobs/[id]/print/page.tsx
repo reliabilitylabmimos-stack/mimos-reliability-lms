@@ -52,6 +52,7 @@ export default async function PrintJobPage({ params }: { params: Promise<{ id: s
 
   const userIds = [
     job.inspectionVerifiedById,
+    job.monitoringPerformedById,
     job.testInfo?.assignedTechnicianId,
     job.testInfo?.setupPerformedById,
     job.testInfo?.setupVerifiedById,
@@ -77,15 +78,11 @@ export default async function PrintJobPage({ params }: { params: Promise<{ id: s
           <th className={head} rowSpan={2}>No</th>
           <th className={head} rowSpan={2}>Client Unit ID</th>
           <th className={head} rowSpan={2}>Test Unit ID</th>
-          <th className={head} colSpan={3}>Lab Condition</th>
           <th className={head} rowSpan={2}>Picture Taken</th>
           <th className={head} colSpan={2}>Inspection Result</th>
           <th className={head} rowSpan={2}>Performed By</th>
         </tr>
         <tr>
-          <th className={head}>Temp (°C)</th>
-          <th className={head}>Humidity (%RH)</th>
-          <th className={head}>Atm Press (kPa)</th>
           <th className={head}>Visual</th>
           <th className={head}>Functional</th>
         </tr>
@@ -98,9 +95,6 @@ export default async function PrintJobPage({ params }: { params: Promise<{ id: s
             <td className={cell}>{r.no}</td>
             <td className={cell}>{r.clientUnitId}</td>
             <td className={cell}>{r.testUnitId}</td>
-            <td className={cell}>{r.labTempC?.toString()}</td>
-            <td className={cell}>{r.labHumidityRh?.toString()}</td>
-            <td className={cell}>{r.labAtmPressKpa?.toString()}</td>
             <td className={cell}>{yn(r.pictureTaken)}</td>
             <td className={cell}>{r.inspectionVisual}</td>
             <td className={cell}>{r.inspectionFunctional}</td>
@@ -109,7 +103,7 @@ export default async function PrintJobPage({ params }: { params: Promise<{ id: s
         ))}
         {rows.length === 0 && (
           <tr>
-            <td className={cell} colSpan={12}>
+            <td className={cell} colSpan={9}>
               &nbsp;
             </td>
           </tr>
@@ -238,8 +232,10 @@ export default async function PrintJobPage({ params }: { params: Promise<{ id: s
         </table>
 
         <h2 className="mb-1 font-bold">TEST SAMPLE Incoming Inspection</h2>
-        {inspectionTable(job.inspectionRows.slice(0, 3))}
-        {job.inspectionRows.length > 3 && <p className="mt-1 text-[11px] italic">* Continued in Appendix A ({job.inspectionRows.length} samples in total).</p>}
+        <p className="mb-1 text-[11px]" data-testid="print-lab-condition">
+          <b>Lab Condition:</b> Temp {job.labTempC?.toString() ?? "–"} °C · Humidity {job.labHumidityRh?.toString() ?? "–"} %RH · Atm Press {job.labAtmPressKpa?.toString() ?? "–"} kPa
+        </p>
+        {inspectionTable(job.inspectionRows)}
 
         <h2 className="mb-1 mt-3 font-bold">TEST Information</h2>
         <table className="mb-3 w-full border-collapse">
@@ -320,16 +316,13 @@ export default async function PrintJobPage({ params }: { params: Promise<{ id: s
         </table>
         <div className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
           <div>
-            Note: Appendix A - Sample Information and Inspection
-            <br />
-            Appendix B - ESD Test Information Part.1 and Part.2
-          </div>
-          <div>
-            Perform By : {name(t?.setupPerformedById)}
-            <br />
-            Verified By : {name(t?.setupVerifiedById)}
-            <br />
-            Date : {formatDbDate(t?.setupDate)}
+            Note: Monitoring - Monitoring and Observation
+            {(isEsd || e) && (
+              <>
+                <br />
+                Appendix B - ESD Test Information Part.1 and Part.2
+              </>
+            )}
           </div>
         </div>
         {job.verifiedAt && (
@@ -339,10 +332,21 @@ export default async function PrintJobPage({ params }: { params: Promise<{ id: s
         )}
       </section>
 
-      {/* ── Appendix A ── */}
+      {/* ── Monitoring ── */}
       <section className="mt-8 break-before-page">
-        <FormHeader title="APPENDIX A : Product Information and Inspection" page="" />
-        {inspectionTable(job.inspectionRows.slice(3))}
+        <FormHeader title="MONITORING" page="" />
+        <div className="border border-black p-2">
+          <b>Monitoring and Observation :</b>
+          <div className="min-h-24 whitespace-pre-line">{job.monitoringObservation}</div>
+        </div>
+        <div className="mt-2 text-right text-[11px]" data-testid="print-monitoring-signoff">
+          Perform By : {name(job.monitoringPerformedById)}
+          <br />
+          Verified By : {name(job.inspectionVerifiedById)}
+          <br />
+          Date : {formatDbDate(job.inspectionVerifiedDate)}
+        </div>
+        {photos.length > 0 && <h2 className="mb-1 mt-3 text-[11px] font-bold">Sample photos (Incoming Inspection)</h2>}
         {photos.length > 0 && (
           <div className="mt-2 grid grid-cols-3 gap-2">
             {photos.map((p) => {
@@ -357,15 +361,6 @@ export default async function PrintJobPage({ params }: { params: Promise<{ id: s
             })}
           </div>
         )}
-        <div className="mt-3 border border-black p-2">
-          <b>Monitoring and Observation :</b>
-          <div className="min-h-24 whitespace-pre-line">{job.monitoringObservation}</div>
-        </div>
-        <div className="mt-2 text-right text-[11px]">
-          Verified By : {name(job.inspectionVerifiedById)}
-          <br />
-          Date : {formatDbDate(job.inspectionVerifiedDate)}
-        </div>
       </section>
 
       {/* ── Appendix B ── */}

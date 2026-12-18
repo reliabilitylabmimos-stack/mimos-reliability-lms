@@ -14,7 +14,7 @@ import { changeStatusAction, saveJobAction, unlockJobAction, type AttachmentView
 import type { UserOption } from "./fields";
 import { StepEsd } from "./step-esd";
 import { StepHeader } from "./step-header";
-import { StepAppendixA, StepInspection } from "./step-inspection";
+import { StepInspection, StepMonitoring } from "./step-inspection";
 import { StepSetup } from "./step-setup";
 import { StepTestInfo } from "./step-test-info";
 import type { EquipmentOption, StepProps } from "./types";
@@ -120,7 +120,7 @@ export function JisEditor(p: JisEditorProps) {
     { title: "2. Incoming Inspection", el: StepInspection },
     { title: "3. Test Information", el: StepTestInfo },
     { title: "4. Test Setup Checklist", el: StepSetup },
-    { title: "5. Appendix A", el: StepAppendixA },
+    { title: "5. Monitoring", el: StepMonitoring },
     ...(isEsd ? [{ title: "6. Appendix B – ESD", el: StepEsd }] : []),
   ];
   const current = steps[Math.min(step, steps.length - 1)];

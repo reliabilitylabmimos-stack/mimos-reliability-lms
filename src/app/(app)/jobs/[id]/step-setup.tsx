@@ -7,14 +7,14 @@ import { calibrationStatus } from "@/lib/calibration/status";
 import { formatIsoDate } from "@/lib/dates";
 import { checkEquipmentSelection } from "@/lib/jis/equipment-rules";
 import { checklistFor, TEST_CATEGORY_LABEL } from "@/lib/jis/form-text";
-import { SectionTitle, TextField, UserField, YesNo } from "./fields";
+import { SectionTitle, TextField, YesNo } from "./fields";
 import type { EquipmentOption, StepProps } from "./types";
 
 function label(e: EquipmentOption) {
   return `${e.eqtId ?? (e.parentEqtId ? `${e.parentEqtId} / ${e.modelNo}` : e.modelNo ?? "?")}`;
 }
 
-export function StepSetup({ form, patch, editable, users, engineers, today, equipmentOptions, fieldErrors }: StepProps) {
+export function StepSetup({ form, patch, editable, today, equipmentOptions, fieldErrors }: StepProps) {
   const [query, setQuery] = useState("");
   const plannedEnd = form.testInfo.plannedEnd?.slice(0, 10) ?? null;
   const byId = useMemo(() => new Map(equipmentOptions.map((e) => [e.id, e])), [equipmentOptions]);
@@ -160,11 +160,6 @@ export function StepSetup({ form, patch, editable, users, engineers, today, equi
         )}
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        <UserField label="Perform By :" value={form.setup.setupPerformedById} users={users} onChange={(v) => patch((f) => void (f.setup.setupPerformedById = v))} />
-        <UserField label="Verified By :" value={form.setup.setupVerifiedById} users={engineers} onChange={(v) => patch((f) => void (f.setup.setupVerifiedById = v))} />
-        <TextField label="Date :" type="date" value={form.setup.setupDate} onChange={(v) => patch((f) => void (f.setup.setupDate = v || null))} />
-      </section>
     </div>
   );
 }

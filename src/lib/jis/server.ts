@@ -10,6 +10,7 @@ import { hasRole } from "@/lib/roles";
 import { checkEquipmentSelection } from "./equipment-rules";
 import { ALL_CHECKLIST_ITEMS, CRITERIA_CLASSES, ESD_DEFAULT_IMPEDANCE, ESD_DEFAULT_TEST_METHOD } from "./form-text";
 import { emptyCriteria, toInt, toNumber, type JobForm } from "./payload";
+import { isBlankRow } from "./sample-rows";
 import { allowedTransitions, canEditJob, canRemoveJob, LOCKED_STATUSES, transitionErrors, type JobForChecks } from "./workflow";
 
 export class JobError extends Error {}
@@ -57,6 +58,7 @@ export function toForm(job: LoadedJob): JobForm {
       weightKg: n(job.weightKg),
       weightUnit: job.weightUnit === "g" ? "g" : "kg",
     },
+    labCondition: { tempC: n(job.labTempC), humidityRh: n(job.labHumidityRh), atmPressKpa: n(job.labAtmPressKpa) },
     inspectionRows: job.inspectionRows.map((r) => ({
       id: r.id,
       testHour: s(r.testHour),
@@ -73,6 +75,7 @@ export function toForm(job: LoadedJob): JobForm {
       performedById: r.performedById,
     })),
     monitoringObservation: s(job.monitoringObservation),
+    monitoringPerformedById: job.monitoringPerformedById,
     inspectionVerifiedById: job.inspectionVerifiedById,
     inspectionVerifiedDate: dbDateToIso(job.inspectionVerifiedDate),
     testInfo: {
@@ -179,6 +182,7 @@ export async function saveJob(jobId: string, baseVersion: number, form: JobForm,
   // User references must exist
   const users = await validUserIds([
     form.inspectionVerifiedById,
+    form.monitoringPerformedById,
     form.testInfo.assignedTechnicianId,
     form.setup.setupPerformedById,
     form.setup.setupVerifiedById,
@@ -229,11 +233,19 @@ export async function saveJob(jobId: string, baseVersion: number, form: JobForm,
         dimensionUnit: form.header.dimensionUnit,
         weightKg: toNumber(form.header.weightKg),
         weightUnit: form.header.weightUnit,
+        labTempC: toNumber(form.labCondition.tempC),
+        labHumidityRh: toNumber(form.labCondition.humidityRh),
+        labAtmPressKpa: toNumber(form.labCondition.atmPressKpa),
         monitoringObservation: nul(form.monitoringObservation),
+        monitoringPerformedById: uid(form.monitoringPerformedById),
         inspectionVerifiedById: uid(form.inspectionVerifiedById),
         inspectionVerifiedDate: isoToDbDate(form.inspectionVerifiedDate),
       };
-      const headerChanges = diffFields({ ...job, weightKg: job.weightKg === null ? null : Number(job.weightKg) }, header);
+      const num = (d: { toString(): string } | null) => (d === null ? null : Number(d));
+      const headerChanges = diffFields(
+        { ...job, weightKg: num(job.weightKg), labTempC: num(job.labTempC), labHumidityRh: num(job.labHumidityRh), labAtmPressKpa: num(job.labAtmPressKpa) },
+        header,
+      );
       if (headerChanges.length) {
         await tx.job.update({ where: { id: job.id }, data: header });
         changes.push(...headerChanges);
@@ -296,6 +308,27 @@ export async function saveJob(jobId: string, baseVersion: number, form: JobForm,
             changes.push(...prefix(`inspectionRows[${r.id}]`, c));
           }
         }
+      }
+      // Blank rows the editor dropped because Quantity went down (it never drops a filled-in row).
+      const sentIds = new Set(form.inspectionRows.map((r) => r.id));
+      for (const prev of job.inspectionRows) {
+        if (sentIds.has(prev.id)) continue;
+        const asForm = {
+          id: prev.id,
+          testHour: s(prev.testHour),
+          clientUnitId: s(prev.clientUnitId),
+          testUnitId: s(prev.testUnitId),
+          labTempC: n(prev.labTempC),
+          labHumidityRh: n(prev.labHumidityRh),
+          labAtmPressKpa: n(prev.labAtmPressKpa),
+          pictureTaken: prev.pictureTaken,
+          inspectionVisual: s(prev.inspectionVisual),
+          inspectionFunctional: s(prev.inspectionFunctional),
+        };
+        if (!isBlankRow(asForm, job.attachments.some((a) => a.inspectionRowId === prev.id))) continue;
+        const reason = `Blank row not needed: Quantity is ${form.header.quantity || "empty"}`;
+        await tx.inspectionRow.update({ where: { id: prev.id }, data: { deletedAt: new Date(), deleteReason: reason } });
+        changes.push({ field: `inspectionRows[${prev.id}]`, old: { no: prev.no }, new: "removed (blank)" });
       }
 
       // Equipment selection (snapshot of calibration dates at selection)
